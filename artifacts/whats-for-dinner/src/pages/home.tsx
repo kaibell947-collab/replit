@@ -91,24 +91,23 @@ export default function Home() {
               <ChefHat className="w-5 h-5 text-primary" />
               What ingredients do you have?
             </Label>
-            <div className="relative">
-              <Input
-                id="ingredients"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="e.g. Chicken, Rice, Bell Peppers (press Enter)"
-                className="text-lg py-6 px-4 bg-background/50 border-muted focus-visible:ring-primary/30"
-              />
-              <Button 
-                size="icon" 
-                variant="ghost" 
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-                onClick={() => addIngredient(inputValue)}
-              >
-                <Plus className="w-5 h-5" />
-              </Button>
-            </div>
+            <Input
+              id="ingredients"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="e.g. Chicken, Rice, Bell Peppers (press Enter)"
+              className="text-lg py-6 px-4 bg-background/50 border-muted focus-visible:ring-primary/30"
+            />
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              className="text-muted-foreground hover:text-primary flex items-center gap-1"
+              onClick={() => addIngredient(inputValue)}
+            >
+              <Plus className="w-4 h-4" />
+              Add ingredient
+            </Button>
 
             {/* Selected Ingredients */}
             {ingredients.length > 0 && (
