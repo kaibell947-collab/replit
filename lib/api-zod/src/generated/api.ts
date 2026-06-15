@@ -17,6 +17,33 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Generate recipes from ingredients using AI
+ */
+
+
+
+export const GenerateRecipesBody = zod.object({
+  "ingredients": zod.array(zod.string()).min(1),
+  "dietary": zod.string().nullish(),
+  "cuisine": zod.string().nullish()
+})
+
+export const GenerateRecipesResponse = zod.object({
+  "recipes": zod.array(zod.object({
+  "name": zod.string(),
+  "description": zod.string(),
+  "ingredients": zod.array(zod.string()),
+  "instructions": zod.array(zod.string()),
+  "cookTime": zod.string(),
+  "servings": zod.number(),
+  "difficulty": zod.enum(['Easy', 'Medium', 'Hard']),
+  "matchScore": zod.number(),
+  "missingIngredients": zod.array(zod.string())
+}))
+})
+
+
+/**
  * @summary List all recipes in the catalog
  */
 export const ListRecipesResponseItem = zod.object({

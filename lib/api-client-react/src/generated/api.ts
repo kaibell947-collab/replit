@@ -24,6 +24,8 @@ import type {
   CatalogRecipeList,
   CreateRecipeBody,
   ErrorResponse,
+  GenerateRecipesBody,
+  GeneratedRecipeList,
   HealthStatus,
   PopularIngredientList,
   RecipeMatchList,
@@ -121,6 +123,77 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getGenerateRecipesUrl = () => {
+
+
+
+
+  return `/api/recipes/generate`
+}
+
+/**
+ * @summary Generate recipes from ingredients using AI
+ */
+export const generateRecipes = async (generateRecipesBody: GenerateRecipesBody, options?: RequestInit): Promise<GeneratedRecipeList> => {
+
+  return customFetch<GeneratedRecipeList>(getGenerateRecipesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      generateRecipesBody,)
+  }
+);}
+
+
+
+
+export const getGenerateRecipesMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRecipes>>, TError,{data: BodyType<GenerateRecipesBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateRecipes>>, TError,{data: BodyType<GenerateRecipesBody>}, TContext> => {
+
+const mutationKey = ['generateRecipes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateRecipes>>, {data: BodyType<GenerateRecipesBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateRecipes(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateRecipesMutationResult = NonNullable<Awaited<ReturnType<typeof generateRecipes>>>
+    export type GenerateRecipesMutationBody = BodyType<GenerateRecipesBody>
+    export type GenerateRecipesMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Generate recipes from ingredients using AI
+ */
+export const useGenerateRecipes = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRecipes>>, TError,{data: BodyType<GenerateRecipesBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateRecipes>>,
+        TError,
+        {data: BodyType<GenerateRecipesBody>},
+        TContext
+      > => {
+      return useMutation(getGenerateRecipesMutationOptions(options));
+    }
 
 export const getListRecipesUrl = () => {
 

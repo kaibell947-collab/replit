@@ -5,6 +5,40 @@
  * API specification for What's for Dinner?
  * OpenAPI spec version: 0.1.0
  */
+export interface GenerateRecipesBody {
+  /** @minItems 1 */
+  ingredients: string[];
+  /** @nullable */
+  dietary?: string | null;
+  /** @nullable */
+  cuisine?: string | null;
+}
+
+export type GeneratedRecipeDifficulty = typeof GeneratedRecipeDifficulty[keyof typeof GeneratedRecipeDifficulty];
+
+
+export const GeneratedRecipeDifficulty = {
+  Easy: 'Easy',
+  Medium: 'Medium',
+  Hard: 'Hard',
+} as const;
+
+export interface GeneratedRecipe {
+  name: string;
+  description: string;
+  ingredients: string[];
+  instructions: string[];
+  cookTime: string;
+  servings: number;
+  difficulty: GeneratedRecipeDifficulty;
+  matchScore: number;
+  missingIngredients: string[];
+}
+
+export interface GeneratedRecipeList {
+  recipes: GeneratedRecipe[];
+}
+
 export interface HealthStatus {
   status: string;
 }

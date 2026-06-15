@@ -1,6 +1,6 @@
 import { useState, KeyboardEvent } from "react";
 import { useLocation } from "wouter";
-import { useSearchRecipes, useGetPopularIngredients } from "@workspace/api-client-react";
+import { useGenerateRecipes, useGetPopularIngredients } from "@workspace/api-client-react";
 import { useRecipeStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ export default function Home() {
 
   const { data: popularIngredients = [], isLoading: isLoadingPopular } = useGetPopularIngredients();
   
-  const searchRecipes = useSearchRecipes();
+  const generateRecipes = useGenerateRecipes();
   const setGeneratedRecipes = useRecipeStore(state => state.setGeneratedRecipes);
 
   const addIngredient = (ingredient: string) => {
@@ -48,7 +48,7 @@ export default function Home() {
       return;
     }
 
-    searchRecipes.mutate(
+    generateRecipes.mutate(
       { 
         data: { 
           ingredients,
@@ -59,14 +59,14 @@ export default function Home() {
       {
         onSuccess: (data) => {
           if (data.recipes.length === 0) {
-            toast.info("No recipes matched your ingredients — try adding more!");
+            toast.info("Gemini couldn't find matching recipes — try different ingredients!");
             return;
           }
           setGeneratedRecipes(data.recipes);
           setLocation("/recipes");
         },
         onError: () => {
-          toast.error("Failed to search recipes. Please try again.");
+          toast.error("Failed to generate recipes. Please try again.");
         }
       }
     );
@@ -206,20 +206,20 @@ export default function Home() {
               size="lg" 
               className="w-full text-lg h-14 rounded-xl shadow-md transition-all hover:shadow-lg relative overflow-hidden group"
               onClick={handleGenerate}
-              disabled={searchRecipes.isPending}
+              disabled={generateRecipes.isPending}
               data-testid="button-generate"
             >
-              {searchRecipes.isPending ? (
+              {generateRecipes.isPending ? (
                 <div className="flex flex-col items-center justify-center space-y-1">
                   <div className="flex items-center gap-2">
-                    <Search className="w-5 h-5 animate-pulse text-accent" />
-                    <span>Searching recipes...</span>
+                    <Sparkles className="w-5 h-5 animate-pulse text-accent" />
+                    <span>Generating recipes...</span>
                   </div>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Search className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                  Find Recipes
+                  <Sparkles className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                  Find Recipes with AI
                 </div>
               )}
             </Button>
@@ -228,16 +228,16 @@ export default function Home() {
       </Card>
       
       {/* Loading Overlay */}
-      {searchRecipes.isPending && (
+      {generateRecipes.isPending && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center flex-col animate-in fade-in">
           <div className="w-24 h-24 mb-8 relative">
             <div className="absolute inset-0 border-4 border-primary/20 rounded-full"></div>
             <div className="absolute inset-0 border-4 border-primary rounded-full border-t-transparent animate-spin"></div>
-            <UtensilsCrossed className="w-8 h-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
+            <Sparkles className="w-8 h-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
           </div>
-          <h2 className="font-serif text-3xl font-bold text-foreground mb-2">Searching...</h2>
+          <h2 className="font-serif text-3xl font-bold text-foreground mb-2">Creating your recipes...</h2>
           <p className="text-muted-foreground max-w-sm text-center">
-            Searching through our recipe catalog for the perfect match...
+            Gemini AI is crafting personalized recipes from your ingredients...
           </p>
         </div>
       )}

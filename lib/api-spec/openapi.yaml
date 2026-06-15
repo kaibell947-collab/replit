@@ -26,6 +26,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /recipes/generate:
+    post:
+      operationId: generateRecipes
+      tags: [recipes]
+      summary: Generate recipes from ingredients using AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateRecipesBody"
+      responses:
+        "200":
+          description: Generated recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedRecipeList"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /recipes:
     get:
       operationId: listRecipes
@@ -225,6 +250,59 @@ paths:
 
 components:
   schemas:
+    GenerateRecipesBody:
+      type: object
+      required: [ingredients]
+      properties:
+        ingredients:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        dietary:
+          type: ["string", "null"]
+        cuisine:
+          type: ["string", "null"]
+
+    GeneratedRecipe:
+      type: object
+      required: [name, description, ingredients, instructions, cookTime, servings, difficulty, matchScore, missingIngredients]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        ingredients:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        cookTime:
+          type: string
+        servings:
+          type: integer
+        difficulty:
+          type: string
+          enum: [Easy, Medium, Hard]
+        matchScore:
+          type: integer
+        missingIngredients:
+          type: array
+          items:
+            type: string
+
+    GeneratedRecipeList:
+      type: object
+      required: [recipes]
+      properties:
+        recipes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GeneratedRecipe"
+
     HealthStatus:
       type: object
       properties:
