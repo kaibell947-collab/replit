@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "What's for Dinner?"
+version = "1.0.0"
+id = "artifacts/whats-for-dinner"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20149
+
+[services.development]
+run = "pnpm --filter @workspace/whats-for-dinner run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/whats-for-dinner", "run", "build" ]
+publicDir = "artifacts/whats-for-dinner/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20149"
+BASE_PATH = "/"

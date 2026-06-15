@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for What's for Dinner?
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: recipes
+    description: Recipe generation and management
 paths:
   /healthz:
     get:
@@ -24,6 +26,123 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /recipes/generate:
+    post:
+      operationId: generateRecipes
+      tags: [recipes]
+      summary: Generate recipes from ingredients
+      description: Uses AI to generate recipes based on the provided ingredients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipeGenerateInput"
+      responses:
+        "200":
+          description: Generated recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeList"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /recipes/saved:
+    get:
+      operationId: getSavedRecipes
+      tags: [recipes]
+      summary: Get all saved recipes
+      responses:
+        "200":
+          description: List of saved recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedRecipeList"
+
+  /recipes/saved/{id}:
+    get:
+      operationId: getSavedRecipe
+      tags: [recipes]
+      summary: Get a saved recipe by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The saved recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedRecipe"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: deleteSavedRecipe
+      tags: [recipes]
+      summary: Delete a saved recipe
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /recipes/save:
+    post:
+      operationId: saveRecipe
+      tags: [recipes]
+      summary: Save a recipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedRecipeInput"
+      responses:
+        "201":
+          description: Saved recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedRecipe"
+
+  /recipes/popular-ingredients:
+    get:
+      operationId: getPopularIngredients
+      tags: [recipes]
+      summary: Get most commonly searched ingredients
+      responses:
+        "200":
+          description: Popular ingredients list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PopularIngredientList"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +153,172 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    RecipeGenerateInput:
+      type: object
+      required:
+        - ingredients
+      properties:
+        ingredients:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        dietary:
+          type: ["string", "null"]
+          description: Optional dietary preference (vegetarian, vegan, gluten-free, etc.)
+        cuisine:
+          type: ["string", "null"]
+          description: Optional cuisine preference
+
+    Recipe:
+      type: object
+      required:
+        - name
+        - description
+        - ingredients
+        - instructions
+        - cookTime
+        - servings
+        - difficulty
+        - matchScore
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        ingredients:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        cookTime:
+          type: string
+        servings:
+          type: integer
+        difficulty:
+          type: string
+          enum: [Easy, Medium, Hard]
+        matchScore:
+          type: integer
+          description: Percentage of user's ingredients used (0-100)
+        missingIngredients:
+          type: array
+          items:
+            type: string
+
+    RecipeList:
+      type: object
+      required:
+        - recipes
+      properties:
+        recipes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recipe"
+
+    SavedRecipe:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - ingredients
+        - instructions
+        - cookTime
+        - servings
+        - difficulty
+        - savedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        ingredients:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        cookTime:
+          type: string
+        servings:
+          type: integer
+        difficulty:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+        userIngredients:
+          type: array
+          items:
+            type: string
+
+    SavedRecipeInput:
+      type: object
+      required:
+        - name
+        - description
+        - ingredients
+        - instructions
+        - cookTime
+        - servings
+        - difficulty
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        ingredients:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        cookTime:
+          type: string
+        servings:
+          type: integer
+        difficulty:
+          type: string
+        userIngredients:
+          type: array
+          items:
+            type: string
+
+    SavedRecipeList:
+      type: array
+      items:
+        $ref: "#/components/schemas/SavedRecipe"
+
+    PopularIngredient:
+      type: object
+      required:
+        - name
+        - count
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+
+    PopularIngredientList:
+      type: array
+      items:
+        $ref: "#/components/schemas/PopularIngredient"
