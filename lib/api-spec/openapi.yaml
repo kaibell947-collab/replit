@@ -11,14 +11,13 @@ tags:
   - name: health
     description: Health operations
   - name: recipes
-    description: Recipe generation and management
+    description: Recipe catalog and search
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -27,25 +26,106 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
-  /recipes/generate:
-    post:
-      operationId: generateRecipes
+  /recipes:
+    get:
+      operationId: listRecipes
       tags: [recipes]
-      summary: Generate recipes from ingredients
-      description: Uses AI to generate recipes based on the provided ingredients
+      summary: List all recipes in the catalog
+      responses:
+        "200":
+          description: All recipes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRecipeList"
+
+    post:
+      operationId: createRecipe
+      tags: [recipes]
+      summary: Add a new recipe to the catalog
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RecipeGenerateInput"
+              $ref: "#/components/schemas/CreateRecipeBody"
       responses:
-        "200":
-          description: Generated recipes
+        "201":
+          description: Created recipe
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RecipeList"
+                $ref: "#/components/schemas/CatalogRecipe"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /recipes/{id}:
+    get:
+      operationId: getRecipe
+      tags: [recipes]
+      summary: Get a single catalog recipe by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The recipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogRecipe"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: deleteRecipe
+      tags: [recipes]
+      summary: Delete a catalog recipe
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /recipes/search:
+    post:
+      operationId: searchRecipes
+      tags: [recipes]
+      summary: Search catalog recipes by ingredients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchRecipesBody"
+      responses:
+        "200":
+          description: Matched recipes with scores
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipeMatchList"
         "400":
           description: Bad request
           content:
@@ -115,7 +195,7 @@ paths:
     post:
       operationId: saveRecipe
       tags: [recipes]
-      summary: Save a recipe
+      summary: Save a recipe to the user's book
       requestBody:
         required: true
         content:
@@ -150,45 +230,57 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
     ErrorResponse:
       type: object
       properties:
         error:
           type: string
-      required:
-        - error
+      required: [error]
 
-    RecipeGenerateInput:
+    CatalogRecipe:
       type: object
-      required:
-        - ingredients
+      required: [id, name, description, ingredients, instructions, cookTime, servings, difficulty, createdAt]
       properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
         ingredients:
           type: array
           items:
             type: string
-          minItems: 1
-        dietary:
-          type: ["string", "null"]
-          description: Optional dietary preference (vegetarian, vegan, gluten-free, etc.)
+        instructions:
+          type: array
+          items:
+            type: string
+        cookTime:
+          type: string
+        servings:
+          type: integer
+        difficulty:
+          type: string
         cuisine:
           type: ["string", "null"]
-          description: Optional cuisine preference
+        dietary:
+          type: ["array", "null"]
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
 
-    Recipe:
+    CatalogRecipeList:
+      type: array
+      items:
+        $ref: "#/components/schemas/CatalogRecipe"
+
+    CreateRecipeBody:
       type: object
-      required:
-        - name
-        - description
-        - ingredients
-        - instructions
-        - cookTime
-        - servings
-        - difficulty
-        - matchScore
+      required: [name, description, ingredients, instructions, cookTime, servings, difficulty]
       properties:
         name:
           type: string
@@ -209,36 +301,80 @@ components:
         difficulty:
           type: string
           enum: [Easy, Medium, Hard]
+        cuisine:
+          type: ["string", "null"]
+        dietary:
+          type: ["array", "null"]
+          items:
+            type: string
+
+    SearchRecipesBody:
+      type: object
+      required: [ingredients]
+      properties:
+        ingredients:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        dietary:
+          type: ["string", "null"]
+        cuisine:
+          type: ["string", "null"]
+
+    RecipeMatch:
+      type: object
+      required: [id, name, description, ingredients, instructions, cookTime, servings, difficulty, matchScore, missingIngredients, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        ingredients:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        cookTime:
+          type: string
+        servings:
+          type: integer
+        difficulty:
+          type: string
+        cuisine:
+          type: ["string", "null"]
+        dietary:
+          type: ["array", "null"]
+          items:
+            type: string
         matchScore:
           type: integer
-          description: Percentage of user's ingredients used (0-100)
+          description: Percentage of recipe ingredients the user has (0-100)
         missingIngredients:
           type: array
           items:
             type: string
+        createdAt:
+          type: string
+          format: date-time
 
-    RecipeList:
+    RecipeMatchList:
       type: object
-      required:
-        - recipes
+      required: [recipes]
       properties:
         recipes:
           type: array
           items:
-            $ref: "#/components/schemas/Recipe"
+            $ref: "#/components/schemas/RecipeMatch"
 
     SavedRecipe:
       type: object
-      required:
-        - id
-        - name
-        - description
-        - ingredients
-        - instructions
-        - cookTime
-        - servings
-        - difficulty
-        - savedAt
+      required: [id, name, description, ingredients, instructions, cookTime, servings, difficulty, savedAt]
       properties:
         id:
           type: integer
@@ -270,14 +406,7 @@ components:
 
     SavedRecipeInput:
       type: object
-      required:
-        - name
-        - description
-        - ingredients
-        - instructions
-        - cookTime
-        - servings
-        - difficulty
+      required: [name, description, ingredients, instructions, cookTime, servings, difficulty]
       properties:
         name:
           type: string
@@ -309,9 +438,7 @@ components:
 
     PopularIngredient:
       type: object
-      required:
-        - name
-        - count
+      required: [name, count]
       properties:
         name:
           type: string

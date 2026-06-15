@@ -90,7 +90,7 @@ export default function RecipeDetail() {
               Instructions
             </h2>
             <div className="space-y-6">
-              {selectedRecipe.instructions.map((step, idx) => (
+              {selectedRecipe.instructions.map((step: string, idx: number) => (
                 <div key={idx} className="flex gap-4">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-sm mt-0.5">
                     {idx + 1}
@@ -119,7 +119,7 @@ export default function RecipeDetail() {
 
             <h3 className="font-serif text-xl font-bold mb-4">Ingredients</h3>
             <ul className="space-y-3">
-              {selectedRecipe.ingredients.map((ing, idx) => {
+              {selectedRecipe.ingredients.map((ing: string, idx: number) => {
                 const isMissing = selectedRecipe.missingIngredients?.includes(ing);
                 return (
                   <li key={idx} className={`flex items-start gap-3 pb-3 border-b border-border/40 last:border-0 last:pb-0 ${isMissing ? 'opacity-60' : ''}`}>
@@ -136,7 +136,7 @@ export default function RecipeDetail() {
                   Missing Ingredients
                 </p>
                 <ul className="space-y-1">
-                  {selectedRecipe.missingIngredients.map((ing, idx) => (
+                  {selectedRecipe.missingIngredients.map((ing: string, idx: number) => (
                     <li key={idx} className="text-sm text-muted-foreground flex items-center gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-destructive/40" />
                       {ing}

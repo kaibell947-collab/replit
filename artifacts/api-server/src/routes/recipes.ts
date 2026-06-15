@@ -1,109 +1,124 @@
 import { Router, type IRouter } from "express";
-import { db, savedRecipesTable, ingredientSearchesTable } from "@workspace/db";
-import { eq, desc, sql } from "drizzle-orm";
-import OpenAI from "openai";
+import { db, recipesTable, savedRecipesTable, ingredientSearchesTable } from "@workspace/db";
+import { eq, desc } from "drizzle-orm";
 import {
-  GenerateRecipesBody,
+  CreateRecipeBody,
+  SearchRecipesBody,
   SaveRecipeBody,
   GetSavedRecipeParams,
   DeleteSavedRecipeParams,
+  GetRecipeParams,
+  DeleteRecipeParams,
 } from "@workspace/api-zod";
-import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+// ── Catalog CRUD ────────────────────────────────────────────────────────────
+
+router.get("/recipes", async (_req, res): Promise<void> => {
+  const recipes = await db
+    .select()
+    .from(recipesTable)
+    .orderBy(desc(recipesTable.createdAt));
+  res.json(recipes);
 });
 
-router.post("/recipes/generate", async (req, res): Promise<void> => {
-  const parsed = GenerateRecipesBody.safeParse(req.body);
+router.post("/recipes", async (req, res): Promise<void> => {
+  const parsed = CreateRecipeBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [recipe] = await db
+    .insert(recipesTable)
+    .values({
+      name: parsed.data.name,
+      description: parsed.data.description,
+      ingredients: parsed.data.ingredients,
+      instructions: parsed.data.instructions,
+      cookTime: parsed.data.cookTime,
+      servings: parsed.data.servings,
+      difficulty: parsed.data.difficulty,
+      cuisine: parsed.data.cuisine ?? null,
+      dietary: parsed.data.dietary ?? null,
+    })
+    .returning();
+
+  res.status(201).json(recipe);
+});
+
+router.get("/recipes/search", async (req, res): Promise<void> => {
+  const parsed = SearchRecipesBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
   const { ingredients, dietary, cuisine } = parsed.data;
+  const userIngredients = ingredients.map((i) => i.toLowerCase().trim());
 
-  // Track ingredient usage
-  for (const ingredient of ingredients) {
-    const normalized = ingredient.toLowerCase().trim();
+  // Track ingredient searches
+  for (const ingredient of userIngredients) {
     const existing = await db
       .select()
       .from(ingredientSearchesTable)
-      .where(eq(ingredientSearchesTable.ingredient, normalized))
+      .where(eq(ingredientSearchesTable.ingredient, ingredient))
       .limit(1);
 
     if (existing.length > 0) {
       await db
         .update(ingredientSearchesTable)
-        .set({
-          count: existing[0].count + 1,
-          lastSearchedAt: new Date(),
-        })
-        .where(eq(ingredientSearchesTable.ingredient, normalized));
+        .set({ count: existing[0].count + 1, lastSearchedAt: new Date() })
+        .where(eq(ingredientSearchesTable.ingredient, ingredient));
     } else {
-      await db.insert(ingredientSearchesTable).values({
-        ingredient: normalized,
-        count: 1,
-      });
+      await db.insert(ingredientSearchesTable).values({ ingredient, count: 1 });
     }
   }
 
-  const dietaryText = dietary ? `Dietary preference: ${dietary}.` : "";
-  const cuisineText = cuisine ? `Preferred cuisine: ${cuisine}.` : "";
+  let allRecipes = await db.select().from(recipesTable);
 
-  const prompt = `You are a helpful chef. Given these ingredients: ${ingredients.join(", ")}, suggest 4 creative, practical recipes.
+  // Filter by dietary preference
+  if (dietary) {
+    allRecipes = allRecipes.filter(
+      (r) => r.dietary && r.dietary.some((d) => d.toLowerCase().includes(dietary.toLowerCase()))
+    );
+  }
 
-${dietaryText} ${cuisineText}
+  // Filter by cuisine
+  if (cuisine) {
+    allRecipes = allRecipes.filter(
+      (r) => r.cuisine && r.cuisine.toLowerCase().includes(cuisine.toLowerCase())
+    );
+  }
 
-For each recipe, calculate a matchScore (0-100) based on how many of the user's ingredients are used.
-List any missing ingredients the user would need to buy.
+  // Score each recipe by ingredient overlap
+  const scored = allRecipes.map((recipe) => {
+    const recipeIngredients = recipe.ingredients.map((i) =>
+      i.toLowerCase().replace(/[^a-z\s]/g, "").trim()
+    );
 
-Respond ONLY with valid JSON in this exact format:
-{
-  "recipes": [
-    {
-      "name": "Recipe Name",
-      "description": "Brief appetizing description (2 sentences)",
-      "ingredients": ["ingredient 1 with amount", "ingredient 2 with amount"],
-      "instructions": ["Step 1", "Step 2", "Step 3"],
-      "cookTime": "25 minutes",
-      "servings": 4,
-      "difficulty": "Easy",
-      "matchScore": 85,
-      "missingIngredients": ["ingredient you need to buy"]
-    }
-  ]
-}
+    const matched = recipeIngredients.filter((ri) =>
+      userIngredients.some((ui) => ri.includes(ui) || ui.includes(ri.split(" ")[0]))
+    );
 
-Rules:
-- difficulty must be exactly "Easy", "Medium", or "Hard"
-- matchScore is 0-100 integer
-- cookTime is a human-friendly string like "30 minutes" or "1 hour"
-- Provide exactly 4 recipes
-- Order by matchScore descending`;
-
-  try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      max_tokens: 3000,
-      messages: [{ role: "user", content: prompt }],
-      response_format: { type: "json_object" },
+    const missing = recipe.ingredients.filter((_, idx) => {
+      const normalized = recipeIngredients[idx];
+      return !userIngredients.some((ui) => normalized.includes(ui) || ui.includes(normalized.split(" ")[0]));
     });
 
-    const content = completion.choices[0]?.message?.content;
-    if (!content) {
-      res.status(500).json({ error: "No response from AI" });
-      return;
-    }
+    const matchScore = Math.round((matched.length / recipeIngredients.length) * 100);
 
-    const data = JSON.parse(content);
-    res.json(data);
-  } catch (err) {
-    req.log.error({ err }, "Failed to generate recipes");
-    res.status(500).json({ error: "Failed to generate recipes" });
-  }
+    return { ...recipe, matchScore, missingIngredients: missing };
+  });
+
+  // Sort by match score, return top results
+  const results = scored
+    .filter((r) => r.matchScore > 0)
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 8);
+
+  res.json({ recipes: results });
 });
 
 router.get("/recipes/saved", async (_req, res): Promise<void> => {
@@ -120,17 +135,14 @@ router.get("/recipes/saved/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
   const [recipe] = await db
     .select()
     .from(savedRecipesTable)
     .where(eq(savedRecipesTable.id, params.data.id));
-
   if (!recipe) {
     res.status(404).json({ error: "Recipe not found" });
     return;
   }
-
   res.json(recipe);
 });
 
@@ -140,17 +152,14 @@ router.delete("/recipes/saved/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
   const [deleted] = await db
     .delete(savedRecipesTable)
     .where(eq(savedRecipesTable.id, params.data.id))
     .returning();
-
   if (!deleted) {
     res.status(404).json({ error: "Recipe not found" });
     return;
   }
-
   res.sendStatus(204);
 });
 
@@ -160,7 +169,6 @@ router.post("/recipes/save", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-
   const [saved] = await db
     .insert(savedRecipesTable)
     .values({
@@ -174,21 +182,50 @@ router.post("/recipes/save", async (req, res): Promise<void> => {
       userIngredients: parsed.data.userIngredients ?? [],
     })
     .returning();
-
   res.status(201).json(saved);
 });
 
 router.get("/recipes/popular-ingredients", async (_req, res): Promise<void> => {
   const popular = await db
-    .select({
-      name: ingredientSearchesTable.ingredient,
-      count: ingredientSearchesTable.count,
-    })
+    .select({ name: ingredientSearchesTable.ingredient, count: ingredientSearchesTable.count })
     .from(ingredientSearchesTable)
     .orderBy(desc(ingredientSearchesTable.count))
     .limit(20);
-
   res.json(popular);
+});
+
+router.get("/recipes/:id", async (req, res): Promise<void> => {
+  const params = GetRecipeParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [recipe] = await db
+    .select()
+    .from(recipesTable)
+    .where(eq(recipesTable.id, params.data.id));
+  if (!recipe) {
+    res.status(404).json({ error: "Recipe not found" });
+    return;
+  }
+  res.json(recipe);
+});
+
+router.delete("/recipes/:id", async (req, res): Promise<void> => {
+  const params = DeleteRecipeParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [deleted] = await db
+    .delete(recipesTable)
+    .where(eq(recipesTable.id, params.data.id))
+    .returning();
+  if (!deleted) {
+    res.status(404).json({ error: "Recipe not found" });
+    return;
+  }
+  res.sendStatus(204);
 });
 
 export default router;

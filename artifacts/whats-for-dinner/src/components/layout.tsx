@@ -19,6 +19,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <nav className="flex items-center gap-4">
             <Link 
+              href="/recipes-catalog" 
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                location === '/recipes-catalog' 
+                  ? 'bg-secondary text-secondary-foreground shadow-sm' 
+                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+              }`}
+            >
+              <UtensilsCrossed className="w-4 h-4" />
+              Browse All
+            </Link>
+            <Link 
+              href="/add-recipe" 
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                location === '/add-recipe' 
+                  ? 'bg-secondary text-secondary-foreground shadow-sm' 
+                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+              }`}
+            >
+              <UtensilsCrossed className="w-4 h-4" />
+              Add Recipe
+            </Link>
+            <Link 
               href="/saved" 
               className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
                 location === '/saved' 

@@ -1,6 +1,6 @@
 import { useState, KeyboardEvent } from "react";
 import { useLocation } from "wouter";
-import { useGenerateRecipes, useGetPopularIngredients } from "@workspace/api-client-react";
+import { useSearchRecipes, useGetPopularIngredients } from "@workspace/api-client-react";
 import { useRecipeStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChefHat, Plus, X, Sparkles, AlertCircle, UtensilsCrossed } from "lucide-react";
+import { ChefHat, Plus, X, Sparkles, AlertCircle, UtensilsCrossed, Search } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Home() {
@@ -20,7 +20,7 @@ export default function Home() {
 
   const { data: popularIngredients = [], isLoading: isLoadingPopular } = useGetPopularIngredients();
   
-  const generateRecipes = useGenerateRecipes();
+  const searchRecipes = useSearchRecipes();
   const setGeneratedRecipes = useRecipeStore(state => state.setGeneratedRecipes);
 
   const addIngredient = (ingredient: string) => {
@@ -48,7 +48,7 @@ export default function Home() {
       return;
     }
 
-    generateRecipes.mutate(
+    searchRecipes.mutate(
       { 
         data: { 
           ingredients,
@@ -58,11 +58,15 @@ export default function Home() {
       },
       {
         onSuccess: (data) => {
+          if (data.recipes.length === 0) {
+            toast.info("No recipes matched your ingredients — try adding more!");
+            return;
+          }
           setGeneratedRecipes(data.recipes);
           setLocation("/recipes");
         },
         onError: () => {
-          toast.error("Failed to generate recipes. Please try again.");
+          toast.error("Failed to search recipes. Please try again.");
         }
       }
     );
@@ -202,19 +206,19 @@ export default function Home() {
               size="lg" 
               className="w-full text-lg h-14 rounded-xl shadow-md transition-all hover:shadow-lg relative overflow-hidden group"
               onClick={handleGenerate}
-              disabled={generateRecipes.isPending}
+              disabled={searchRecipes.isPending}
               data-testid="button-generate"
             >
-              {generateRecipes.isPending ? (
+              {searchRecipes.isPending ? (
                 <div className="flex flex-col items-center justify-center space-y-1">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 animate-pulse text-accent" />
-                    <span>Brewing ideas...</span>
+                    <Search className="w-5 h-5 animate-pulse text-accent" />
+                    <span>Searching recipes...</span>
                   </div>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 group-hover:rotate-12 transition-transform" />
+                  <Search className="w-5 h-5 group-hover:scale-110 transition-transform" />
                   Find Recipes
                 </div>
               )}
@@ -224,16 +228,16 @@ export default function Home() {
       </Card>
       
       {/* Loading Overlay */}
-      {generateRecipes.isPending && (
+      {searchRecipes.isPending && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center flex-col animate-in fade-in">
           <div className="w-24 h-24 mb-8 relative">
             <div className="absolute inset-0 border-4 border-primary/20 rounded-full"></div>
             <div className="absolute inset-0 border-4 border-primary rounded-full border-t-transparent animate-spin"></div>
             <UtensilsCrossed className="w-8 h-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
           </div>
-          <h2 className="font-serif text-3xl font-bold text-foreground mb-2">Simmering...</h2>
+          <h2 className="font-serif text-3xl font-bold text-foreground mb-2">Searching...</h2>
           <p className="text-muted-foreground max-w-sm text-center">
-            Our AI chef is reviewing your ingredients and crafting perfect recipes for you.
+            Searching through our recipe catalog for the perfect match...
           </p>
         </div>
       )}

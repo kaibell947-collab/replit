@@ -13,45 +13,77 @@ export interface ErrorResponse {
   error: string;
 }
 
-export interface RecipeGenerateInput {
-  /** @minItems 1 */
-  ingredients: string[];
-  /**
-     * Optional dietary preference (vegetarian, vegan, gluten-free, etc.)
-     * @nullable
-     */
-  dietary?: string | null;
-  /**
-     * Optional cuisine preference
-     * @nullable
-     */
-  cuisine?: string | null;
-}
-
-export type RecipeDifficulty = typeof RecipeDifficulty[keyof typeof RecipeDifficulty];
-
-
-export const RecipeDifficulty = {
-  Easy: 'Easy',
-  Medium: 'Medium',
-  Hard: 'Hard',
-} as const;
-
-export interface Recipe {
+export interface CatalogRecipe {
+  id: number;
   name: string;
   description: string;
   ingredients: string[];
   instructions: string[];
   cookTime: string;
   servings: number;
-  difficulty: RecipeDifficulty;
-  /** Percentage of user's ingredients used (0-100) */
-  matchScore: number;
-  missingIngredients?: string[];
+  difficulty: string;
+  /** @nullable */
+  cuisine?: string | null;
+  /** @nullable */
+  dietary?: string[] | null;
+  createdAt: string;
 }
 
-export interface RecipeList {
-  recipes: Recipe[];
+export type CatalogRecipeList = CatalogRecipe[];
+
+export type CreateRecipeBodyDifficulty = typeof CreateRecipeBodyDifficulty[keyof typeof CreateRecipeBodyDifficulty];
+
+
+export const CreateRecipeBodyDifficulty = {
+  Easy: 'Easy',
+  Medium: 'Medium',
+  Hard: 'Hard',
+} as const;
+
+export interface CreateRecipeBody {
+  name: string;
+  description: string;
+  ingredients: string[];
+  instructions: string[];
+  cookTime: string;
+  servings: number;
+  difficulty: CreateRecipeBodyDifficulty;
+  /** @nullable */
+  cuisine?: string | null;
+  /** @nullable */
+  dietary?: string[] | null;
+}
+
+export interface SearchRecipesBody {
+  /** @minItems 1 */
+  ingredients: string[];
+  /** @nullable */
+  dietary?: string | null;
+  /** @nullable */
+  cuisine?: string | null;
+}
+
+export interface RecipeMatch {
+  id: number;
+  name: string;
+  description: string;
+  ingredients: string[];
+  instructions: string[];
+  cookTime: string;
+  servings: number;
+  difficulty: string;
+  /** @nullable */
+  cuisine?: string | null;
+  /** @nullable */
+  dietary?: string[] | null;
+  /** Percentage of recipe ingredients the user has (0-100) */
+  matchScore: number;
+  missingIngredients: string[];
+  createdAt: string;
+}
+
+export interface RecipeMatchList {
+  recipes: RecipeMatch[];
 }
 
 export interface SavedRecipe {

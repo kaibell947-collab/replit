@@ -20,14 +20,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CatalogRecipe,
+  CatalogRecipeList,
+  CreateRecipeBody,
   ErrorResponse,
   HealthStatus,
   PopularIngredientList,
-  RecipeGenerateInput,
-  RecipeList,
+  RecipeMatchList,
   SavedRecipe,
   SavedRecipeInput,
-  SavedRecipeList
+  SavedRecipeList,
+  SearchRecipesBody
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -51,7 +54,6 @@ export const getHealthCheckUrl = () => {
 }
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const healthCheck = async ( options?: RequestInit): Promise<HealthStatus> => {
@@ -120,38 +122,114 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
-export const getGenerateRecipesUrl = () => {
+export const getListRecipesUrl = () => {
 
 
 
 
-  return `/api/recipes/generate`
+  return `/api/recipes`
 }
 
 /**
- * Uses AI to generate recipes based on the provided ingredients
- * @summary Generate recipes from ingredients
+ * @summary List all recipes in the catalog
  */
-export const generateRecipes = async (recipeGenerateInput: RecipeGenerateInput, options?: RequestInit): Promise<RecipeList> => {
+export const listRecipes = async ( options?: RequestInit): Promise<CatalogRecipeList> => {
 
-  return customFetch<RecipeList>(getGenerateRecipesUrl(),
+  return customFetch<CatalogRecipeList>(getListRecipesUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      recipeGenerateInput,)
+    method: 'GET'
+
+
   }
 );}
 
 
 
 
-export const getGenerateRecipesMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRecipes>>, TError,{data: BodyType<RecipeGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof generateRecipes>>, TError,{data: BodyType<RecipeGenerateInput>}, TContext> => {
 
-const mutationKey = ['generateRecipes'];
+export const getListRecipesQueryKey = () => {
+    return [
+    `/api/recipes`
+    ] as const;
+    }
+
+
+export const getListRecipesQueryOptions = <TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRecipesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecipes>>> = ({ signal }) => listRecipes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRecipesQueryResult = NonNullable<Awaited<ReturnType<typeof listRecipes>>>
+export type ListRecipesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all recipes in the catalog
+ */
+
+export function useListRecipes<TData = Awaited<ReturnType<typeof listRecipes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRecipes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRecipesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateRecipeUrl = () => {
+
+
+
+
+  return `/api/recipes`
+}
+
+/**
+ * @summary Add a new recipe to the catalog
+ */
+export const createRecipe = async (createRecipeBody: CreateRecipeBody, options?: RequestInit): Promise<CatalogRecipe> => {
+
+  return customFetch<CatalogRecipe>(getCreateRecipeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createRecipeBody,)
+  }
+);}
+
+
+
+
+export const getCreateRecipeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRecipe>>, TError,{data: BodyType<CreateRecipeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRecipe>>, TError,{data: BodyType<CreateRecipeBody>}, TContext> => {
+
+const mutationKey = ['createRecipe'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -161,10 +239,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateRecipes>>, {data: BodyType<RecipeGenerateInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRecipe>>, {data: BodyType<CreateRecipeBody>}> = (props) => {
           const {data} = props ?? {};
 
-          return  generateRecipes(data,requestOptions)
+          return  createRecipe(data,requestOptions)
         }
 
 
@@ -174,22 +252,240 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type GenerateRecipesMutationResult = NonNullable<Awaited<ReturnType<typeof generateRecipes>>>
-    export type GenerateRecipesMutationBody = BodyType<RecipeGenerateInput>
-    export type GenerateRecipesMutationError = ErrorType<ErrorResponse>
+    export type CreateRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof createRecipe>>>
+    export type CreateRecipeMutationBody = BodyType<CreateRecipeBody>
+    export type CreateRecipeMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Generate recipes from ingredients
+ * @summary Add a new recipe to the catalog
  */
-export const useGenerateRecipes = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRecipes>>, TError,{data: BodyType<RecipeGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useCreateRecipe = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRecipe>>, TError,{data: BodyType<CreateRecipeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof generateRecipes>>,
+        Awaited<ReturnType<typeof createRecipe>>,
         TError,
-        {data: BodyType<RecipeGenerateInput>},
+        {data: BodyType<CreateRecipeBody>},
         TContext
       > => {
-      return useMutation(getGenerateRecipesMutationOptions(options));
+      return useMutation(getCreateRecipeMutationOptions(options));
+    }
+
+export const getGetRecipeUrl = (id: number,) => {
+
+
+
+
+  return `/api/recipes/${id}`
+}
+
+/**
+ * @summary Get a single catalog recipe by ID
+ */
+export const getRecipe = async (id: number, options?: RequestInit): Promise<CatalogRecipe> => {
+
+  return customFetch<CatalogRecipe>(getGetRecipeUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRecipeQueryKey = (id: number,) => {
+    return [
+    `/api/recipes/${id}`
+    ] as const;
+    }
+
+
+export const getGetRecipeQueryOptions = <TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorType<ErrorResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRecipeQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecipe>>> = ({ signal }) => getRecipe(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRecipeQueryResult = NonNullable<Awaited<ReturnType<typeof getRecipe>>>
+export type GetRecipeQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get a single catalog recipe by ID
+ */
+
+export function useGetRecipe<TData = Awaited<ReturnType<typeof getRecipe>>, TError = ErrorType<ErrorResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRecipeQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeleteRecipeUrl = (id: number,) => {
+
+
+
+
+  return `/api/recipes/${id}`
+}
+
+/**
+ * @summary Delete a catalog recipe
+ */
+export const deleteRecipe = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteRecipeUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteRecipeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecipe>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRecipe>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteRecipe'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRecipe>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteRecipe(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRecipeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRecipe>>>
+
+    export type DeleteRecipeMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete a catalog recipe
+ */
+export const useDeleteRecipe = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRecipe>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRecipe>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteRecipeMutationOptions(options));
+    }
+
+export const getSearchRecipesUrl = () => {
+
+
+
+
+  return `/api/recipes/search`
+}
+
+/**
+ * @summary Search catalog recipes by ingredients
+ */
+export const searchRecipes = async (searchRecipesBody: SearchRecipesBody, options?: RequestInit): Promise<RecipeMatchList> => {
+
+  return customFetch<RecipeMatchList>(getSearchRecipesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      searchRecipesBody,)
+  }
+);}
+
+
+
+
+export const getSearchRecipesMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchRecipes>>, TError,{data: BodyType<SearchRecipesBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchRecipes>>, TError,{data: BodyType<SearchRecipesBody>}, TContext> => {
+
+const mutationKey = ['searchRecipes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchRecipes>>, {data: BodyType<SearchRecipesBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  searchRecipes(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchRecipesMutationResult = NonNullable<Awaited<ReturnType<typeof searchRecipes>>>
+    export type SearchRecipesMutationBody = BodyType<SearchRecipesBody>
+    export type SearchRecipesMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Search catalog recipes by ingredients
+ */
+export const useSearchRecipes = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchRecipes>>, TError,{data: BodyType<SearchRecipesBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof searchRecipes>>,
+        TError,
+        {data: BodyType<SearchRecipesBody>},
+        TContext
+      > => {
+      return useMutation(getSearchRecipesMutationOptions(options));
     }
 
 export const getGetSavedRecipesUrl = () => {
@@ -425,7 +721,7 @@ export const getSaveRecipeUrl = () => {
 }
 
 /**
- * @summary Save a recipe
+ * @summary Save a recipe to the user's book
  */
 export const saveRecipe = async (savedRecipeInput: SavedRecipeInput, options?: RequestInit): Promise<SavedRecipe> => {
 
@@ -474,7 +770,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SaveRecipeMutationError = ErrorType<unknown>
 
     /**
- * @summary Save a recipe
+ * @summary Save a recipe to the user's book
  */
 export const useSaveRecipe = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveRecipe>>, TError,{data: BodyType<SavedRecipeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

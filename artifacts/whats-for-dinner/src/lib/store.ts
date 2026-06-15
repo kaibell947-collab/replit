@@ -1,5 +1,20 @@
 import { create } from 'zustand';
-import { Recipe } from '@workspace/api-client-react/src/generated/api.schemas';
+
+export interface Recipe {
+  id?: number;
+  name: string;
+  description: string;
+  ingredients: string[];
+  instructions: string[];
+  cookTime: string;
+  servings: number;
+  difficulty: string;
+  cuisine?: string | null;
+  dietary?: string[] | null;
+  matchScore?: number;
+  missingIngredients?: string[];
+  createdAt?: string;
+}
 
 interface RecipeStore {
   generatedRecipes: Recipe[];

@@ -59,7 +59,7 @@ export default function Recipes() {
                       <circle cx="18" cy="18" r="16" fill="none" className="stroke-muted" strokeWidth="3" />
                       <circle 
                         cx="18" cy="18" r="16" fill="none" className="stroke-primary" strokeWidth="3" 
-                        strokeDasharray="100" strokeDashoffset={100 - recipe.matchScore} strokeLinecap="round" 
+                        strokeDasharray="100" strokeDashoffset={100 - (recipe.matchScore ?? 0)} strokeLinecap="round" 
                       />
                     </svg>
                     <span className="absolute text-[8px] font-bold">{recipe.matchScore}%</span>

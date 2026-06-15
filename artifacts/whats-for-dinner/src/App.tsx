@@ -9,6 +9,8 @@ import Home from "@/pages/home";
 import Recipes from "@/pages/recipes";
 import RecipeDetail from "@/pages/recipe-detail";
 import SavedRecipes from "@/pages/saved-recipes";
+import AddRecipe from "@/pages/add-recipe";
+import RecipesCatalog from "@/pages/recipes-catalog";
 
 const queryClient = new QueryClient();
 
@@ -20,6 +22,8 @@ function Router() {
         <Route path="/recipes" component={Recipes} />
         <Route path="/recipe/:name" component={RecipeDetail} />
         <Route path="/saved" component={SavedRecipes} />
+        <Route path="/add-recipe" component={AddRecipe} />
+        <Route path="/recipes-catalog" component={RecipesCatalog} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

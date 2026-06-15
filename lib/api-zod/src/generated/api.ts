@@ -9,7 +9,6 @@ import * as zod from 'zod';
 
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -18,20 +17,28 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Uses AI to generate recipes based on the provided ingredients
- * @summary Generate recipes from ingredients
+ * @summary List all recipes in the catalog
  */
-
-
-
-export const GenerateRecipesBody = zod.object({
-  "ingredients": zod.array(zod.string()).min(1),
-  "dietary": zod.string().nullish().describe('Optional dietary preference (vegetarian, vegan, gluten-free, etc.)'),
-  "cuisine": zod.string().nullish().describe('Optional cuisine preference')
+export const ListRecipesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "ingredients": zod.array(zod.string()),
+  "instructions": zod.array(zod.string()),
+  "cookTime": zod.string(),
+  "servings": zod.number(),
+  "difficulty": zod.string(),
+  "cuisine": zod.string().nullish(),
+  "dietary": zod.array(zod.string()).nullish(),
+  "createdAt": zod.coerce.date()
 })
+export const ListRecipesResponse = zod.array(ListRecipesResponseItem)
 
-export const GenerateRecipesResponse = zod.object({
-  "recipes": zod.array(zod.object({
+
+/**
+ * @summary Add a new recipe to the catalog
+ */
+export const CreateRecipeBody = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "ingredients": zod.array(zod.string()),
@@ -39,8 +46,68 @@ export const GenerateRecipesResponse = zod.object({
   "cookTime": zod.string(),
   "servings": zod.number(),
   "difficulty": zod.enum(['Easy', 'Medium', 'Hard']),
-  "matchScore": zod.number().describe('Percentage of user\'s ingredients used (0-100)'),
-  "missingIngredients": zod.array(zod.string()).optional()
+  "cuisine": zod.string().nullish(),
+  "dietary": zod.array(zod.string()).nullish()
+})
+
+
+/**
+ * @summary Get a single catalog recipe by ID
+ */
+export const GetRecipeParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetRecipeResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "ingredients": zod.array(zod.string()),
+  "instructions": zod.array(zod.string()),
+  "cookTime": zod.string(),
+  "servings": zod.number(),
+  "difficulty": zod.string(),
+  "cuisine": zod.string().nullish(),
+  "dietary": zod.array(zod.string()).nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a catalog recipe
+ */
+export const DeleteRecipeParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary Search catalog recipes by ingredients
+ */
+
+
+
+export const SearchRecipesBody = zod.object({
+  "ingredients": zod.array(zod.string()).min(1),
+  "dietary": zod.string().nullish(),
+  "cuisine": zod.string().nullish()
+})
+
+export const SearchRecipesResponse = zod.object({
+  "recipes": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "ingredients": zod.array(zod.string()),
+  "instructions": zod.array(zod.string()),
+  "cookTime": zod.string(),
+  "servings": zod.number(),
+  "difficulty": zod.string(),
+  "cuisine": zod.string().nullish(),
+  "dietary": zod.array(zod.string()).nullish(),
+  "matchScore": zod.number().describe('Percentage of recipe ingredients the user has (0-100)'),
+  "missingIngredients": zod.array(zod.string()),
+  "createdAt": zod.coerce.date()
 }))
 })
 
@@ -93,7 +160,7 @@ export const DeleteSavedRecipeParams = zod.object({
 
 
 /**
- * @summary Save a recipe
+ * @summary Save a recipe to the user's book
  */
 export const SaveRecipeBody = zod.object({
   "name": zod.string(),
