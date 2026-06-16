@@ -1,6 +1,6 @@
 import { useState, KeyboardEvent } from "react";
 import { useLocation } from "wouter";
-import { useGenerateRecipes, useGetPopularIngredients } from "@workspace/api-client-react";
+import { useGenerateRecipes } from "@workspace/api-client-react";
 import { useRecipeStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,6 @@ export default function Home() {
   const [inputValue, setInputValue] = useState("");
   const [dietary, setDietary] = useState<string>("");
   const [cuisine, setCuisine] = useState<string>("");
-  const [hiddenQuickAdd, setHiddenQuickAdd] = useState<Set<string>>(new Set());
-
-  const { data: popularIngredients = [], isLoading: isLoadingPopular } = useGetPopularIngredients();
   
   const generateRecipes = useGenerateRecipes();
   const setGeneratedRecipes = useRecipeStore(state => state.setGeneratedRecipes);
@@ -136,42 +133,6 @@ export default function Home() {
               </div>
             )}
 
-            {/* Popular Ingredients */}
-            {!isLoadingPopular && popularIngredients.length > 0 && (
-              <div className="pt-2">
-                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Quick Add</p>
-                <div className="flex flex-wrap gap-2">
-                  {popularIngredients
-                    .filter(pi => {
-                      const key = pi.name.toLowerCase();
-                      return !hiddenQuickAdd.has(key) && !ingredients.includes(key);
-                    })
-                    .slice(0, 8)
-                    .map(pi => (
-                      <Badge
-                        key={pi.name}
-                        variant="outline"
-                        className="group/chip cursor-pointer transition-all pr-1 hover:bg-accent/20 hover:text-accent-foreground border-border/50 text-muted-foreground"
-                        onClick={() => addIngredient(pi.name)}
-                      >
-                        <Plus className="w-3 h-3 mr-1 opacity-50" />
-                        {pi.name}
-                        <button
-                          type="button"
-                          className="ml-1.5 opacity-0 group-hover/chip:opacity-60 hover:!opacity-100 transition-opacity rounded-full hover:bg-destructive/20 p-0.5"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setHiddenQuickAdd(prev => new Set([...prev, pi.name.toLowerCase()]));
-                          }}
-                          title="Dismiss"
-                        >
-                          <X className="w-2.5 h-2.5" />
-                        </button>
-                      </Badge>
-                    ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Filters */}
