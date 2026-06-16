@@ -143,7 +143,7 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   const cuisineAreaMap: Record<string, string[]> = {
     asian:         ["Chinese", "Japanese", "Thai", "Vietnamese", "Malaysian", "Filipino", "Indian"],
     mediterranean: ["Greek", "Spanish", "Moroccan", "Turkish", "French", "Tunisian", "Portuguese", "Egyptian"],
-    american:      ["American", "Canadian", "Jamaican"],
+    american:      ["American"],
     british:       ["British", "Irish"],
     italian:       ["Italian"],
     mexican:       ["Mexican"],
@@ -221,55 +221,71 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
     return;
   }
 
-  // Search TheMealDB for each ingredient in parallel
-  const results = await Promise.all(userIngredients.map(filterByIngredient));
+  let detailed: { detail: MealDetail; count: number }[];
 
-  // Score each meal by how many user ingredients it appears for
-  const scoreMap = new Map<string, { meal: MealSummary; count: number }>();
-  results.forEach((meals) => {
-    meals.forEach(meal => {
-      const existing = scoreMap.get(meal.idMeal);
-      if (existing) {
-        existing.count++;
-      } else {
-        scoreMap.set(meal.idMeal, { meal, count: 1 });
-      }
-    });
-  });
-
-  // Fetch a larger pool when cuisine filtering is active so we have enough after filtering
-  const poolSize = (cuisine && cuisine !== "any") ? 40 : 16;
-
-  // Shuffle first so within equal-score tiers the order is random each search
-  let candidates = shuffle(Array.from(scoreMap.values()))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, poolSize);
-
-  // If no matches at all, fall back to first ingredient's results (shuffled)
-  if (candidates.length === 0 && results[0]?.length > 0) {
-    candidates = shuffle(results[0]).slice(0, poolSize).map(meal => ({ meal, count: 1 }));
-  }
-
-  if (candidates.length === 0) {
-    res.json({ recipes: [] });
-    return;
-  }
-
-  // Fetch full details for the pool
-  const detailResults = await Promise.all(
-    candidates.map(c => getMealById(c.meal.idMeal))
-  );
-
-  let detailed = detailResults
-    .map((detail, i) => ({ detail, count: candidates[i].count }))
-    .filter((x): x is { detail: MealDetail; count: number } => x.detail !== null);
-
-  // Apply cuisine filter — always enforce it (no silent fallback)
   if (cuisine && cuisine !== "any") {
-    const targets = (cuisineAreaMap[cuisine.toLowerCase()] ?? [cuisine]).map(a => a.toLowerCase());
-    detailed = detailed.filter(x =>
-      targets.some(t => x.detail.strArea.toLowerCase().includes(t))
-    );
+    // Area-first: get all meals for the chosen cuisine, score by ingredient overlap
+    const areas = cuisineAreaMap[cuisine.toLowerCase()] ?? [cuisine];
+    const areaMealLists = await Promise.all(areas.map(filterByArea));
+    const areaMeals: MealSummary[] = [];
+    const seen = new Set<string>();
+    for (const list of areaMealLists) {
+      for (const m of list) {
+        if (!seen.has(m.idMeal)) { seen.add(m.idMeal); areaMeals.push(m); }
+      }
+    }
+
+    if (areaMeals.length === 0) {
+      res.json({ recipes: [] });
+      return;
+    }
+
+    // Score area meals by ingredient overlap using ingredient search results
+    const results = await Promise.all(userIngredients.map(filterByIngredient));
+    const ingredientHits = new Map<string, number>();
+    results.forEach(meals => {
+      meals.forEach(m => ingredientHits.set(m.idMeal, (ingredientHits.get(m.idMeal) ?? 0) + 1));
+    });
+
+    // Sort area meals: ingredient matches first, then shuffle the rest
+    const scored = areaMeals.map(m => ({ meal: m, count: ingredientHits.get(m.idMeal) ?? 0 }));
+    const withMatches = shuffle(scored.filter(x => x.count > 0)).sort((a, b) => b.count - a.count);
+    const withoutMatches = shuffle(scored.filter(x => x.count === 0));
+    const candidates = [...withMatches, ...withoutMatches].slice(0, 20);
+
+    const detailResults = await Promise.all(candidates.map(c => getMealById(c.meal.idMeal)));
+    detailed = detailResults
+      .map((d, i) => ({ detail: d, count: candidates[i].count }))
+      .filter((x): x is { detail: MealDetail; count: number } => x.detail !== null);
+  } else {
+    // No cuisine — ingredient-only search
+    const results = await Promise.all(userIngredients.map(filterByIngredient));
+    const scoreMap = new Map<string, { meal: MealSummary; count: number }>();
+    results.forEach(meals => {
+      meals.forEach(meal => {
+        const existing = scoreMap.get(meal.idMeal);
+        if (existing) existing.count++;
+        else scoreMap.set(meal.idMeal, { meal, count: 1 });
+      });
+    });
+
+    let candidates = shuffle(Array.from(scoreMap.values()))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 16);
+
+    if (candidates.length === 0 && results[0]?.length > 0) {
+      candidates = shuffle(results[0]).slice(0, 16).map(meal => ({ meal, count: 1 }));
+    }
+
+    if (candidates.length === 0) {
+      res.json({ recipes: [] });
+      return;
+    }
+
+    const detailResults = await Promise.all(candidates.map(c => getMealById(c.meal.idMeal)));
+    detailed = detailResults
+      .map((d, i) => ({ detail: d, count: candidates[i].count }))
+      .filter((x): x is { detail: MealDetail; count: number } => x.detail !== null);
   }
 
   if (dietary && dietary !== "none") {
