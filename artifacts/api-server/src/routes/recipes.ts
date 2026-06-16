@@ -126,11 +126,11 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   // Sort by how many ingredients match, pick top candidates
   let candidates = Array.from(scoreMap.values())
     .sort((a, b) => b.count - a.count)
-    .slice(0, 12);
+    .slice(0, 16);
 
   // If no matches at all, fall back to first ingredient's results
   if (candidates.length === 0 && results[0]?.length > 0) {
-    candidates = results[0].slice(0, 12).map(meal => ({ meal, count: 1 }));
+    candidates = results[0].slice(0, 16).map(meal => ({ meal, count: 1 }));
   }
 
   if (candidates.length === 0) {
@@ -254,7 +254,7 @@ router.post("/recipes/search", async (req, res): Promise<void> => {
     return { ...recipe, matchScore: Math.round((matched.length / recipeIngredients.length) * 100), missingIngredients: missing };
   });
 
-  res.json({ recipes: scored.filter((r) => r.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore).slice(0, 8) });
+  res.json({ recipes: scored.filter((r) => r.matchScore > 0).sort((a, b) => b.matchScore - a.matchScore).slice(0, 16) });
 });
 
 router.get("/recipes/saved", async (_req, res): Promise<void> => {
