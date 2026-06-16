@@ -95,6 +95,15 @@ function getDescription(instructions: string): string {
   return sentences.slice(0, 2).join(". ") + (sentences.length >= 2 ? "." : "");
 }
 
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 // ── Web recipe search ────────────────────────────────────────────────────────
 
 router.post("/recipes/generate", async (req, res): Promise<void> => {
@@ -123,14 +132,14 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
     });
   });
 
-  // Sort by how many ingredients match, pick top candidates
-  let candidates = Array.from(scoreMap.values())
+  // Shuffle first so within equal-score tiers the order is random each search
+  let candidates = shuffle(Array.from(scoreMap.values()))
     .sort((a, b) => b.count - a.count)
     .slice(0, 16);
 
-  // If no matches at all, fall back to first ingredient's results
+  // If no matches at all, fall back to first ingredient's results (shuffled)
   if (candidates.length === 0 && results[0]?.length > 0) {
-    candidates = results[0].slice(0, 16).map(meal => ({ meal, count: 1 }));
+    candidates = shuffle(results[0]).slice(0, 16).map(meal => ({ meal, count: 1 }));
   }
 
   if (candidates.length === 0) {
