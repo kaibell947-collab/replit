@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { UtensilsCrossed, BookOpen } from "lucide-react";
+import { UtensilsCrossed, BookOpen, ShoppingCart } from "lucide-react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -50,6 +50,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               <BookOpen className="w-4 h-4" />
               Recipe Book
+            </Link>
+            <Link 
+              href="/shopping-list" 
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                location === '/shopping-list' 
+                  ? 'bg-secondary text-secondary-foreground shadow-sm' 
+                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+              }`}
+            >
+              <ShoppingCart className="w-4 h-4" />
+              Shopping List
             </Link>
           </nav>
         </div>

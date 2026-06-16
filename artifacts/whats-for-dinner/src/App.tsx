@@ -9,6 +9,7 @@ import Home from "@/pages/home";
 import Recipes from "@/pages/recipes";
 import RecipeDetail from "@/pages/recipe-detail";
 import SavedRecipes from "@/pages/saved-recipes";
+import ShoppingList from "@/pages/shopping-list";
 import AddRecipe from "@/pages/add-recipe";
 import RecipesCatalog from "@/pages/recipes-catalog";
 
@@ -22,6 +23,7 @@ function Router() {
         <Route path="/recipes" component={Recipes} />
         <Route path="/recipe/:name" component={RecipeDetail} />
         <Route path="/saved" component={SavedRecipes} />
+        <Route path="/shopping-list" component={ShoppingList} />
         <Route path="/add-recipe" component={AddRecipe} />
         <Route path="/recipes-catalog" component={RecipesCatalog} />
         <Route component={NotFound} />
