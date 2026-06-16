@@ -35,7 +35,7 @@ export default function RecipeDetail() {
           cookTime: selectedRecipe.cookTime,
           servings: selectedRecipe.servings,
           difficulty: selectedRecipe.difficulty,
-          userIngredients: [], // could pass from store if needed
+          userIngredients: selectedRecipe.missingIngredients ?? [],
         }
       },
       {
