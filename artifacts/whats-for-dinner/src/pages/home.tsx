@@ -17,6 +17,7 @@ export default function Home() {
   const [inputValue, setInputValue] = useState("");
   const [dietary, setDietary] = useState<string>("");
   const [cuisine, setCuisine] = useState<string>("");
+  const [hiddenQuickAdd, setHiddenQuickAdd] = useState<Set<string>>(new Set());
 
   const { data: popularIngredients = [], isLoading: isLoadingPopular } = useGetPopularIngredients();
   
@@ -140,23 +141,36 @@ export default function Home() {
               <div className="pt-2">
                 <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Quick Add</p>
                 <div className="flex flex-wrap gap-2">
-                  {popularIngredients.slice(0, 8).map(pi => {
-                    const isSelected = ingredients.includes(pi.name.toLowerCase());
-                    return (
-                      <Badge 
-                        key={pi.name}
-                        variant="outline"
-                        className={`cursor-pointer transition-all ${
-                          isSelected 
-                            ? "opacity-50 pointer-events-none" 
-                            : "hover:bg-accent/20 hover:text-accent-foreground border-border/50 text-muted-foreground"
-                        }`}
-                        onClick={() => !isSelected && addIngredient(pi.name)}
-                      >
-                        <Plus className="w-3 h-3 mr-1 opacity-50" />
-                        {pi.name}
-                      </Badge>
-                    );
+                  {popularIngredients
+                    .filter(pi => !hiddenQuickAdd.has(pi.name.toLowerCase()))
+                    .slice(0, 8)
+                    .map(pi => {
+                      const isSelected = ingredients.includes(pi.name.toLowerCase());
+                      return (
+                        <Badge
+                          key={pi.name}
+                          variant="outline"
+                          className={`group/chip cursor-pointer transition-all pr-1 ${
+                            isSelected
+                              ? "opacity-50"
+                              : "hover:bg-accent/20 hover:text-accent-foreground border-border/50 text-muted-foreground"
+                          }`}
+                          onClick={() => !isSelected && addIngredient(pi.name)}
+                        >
+                          <Plus className="w-3 h-3 mr-1 opacity-50" />
+                          {pi.name}
+                          <button
+                            className="ml-1.5 opacity-0 group-hover/chip:opacity-60 hover:!opacity-100 transition-opacity rounded-full hover:bg-destructive/20 p-0.5"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setHiddenQuickAdd(prev => new Set([...prev, pi.name.toLowerCase()]));
+                            }}
+                            title="Remove from quick add"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        </Badge>
+                      );
                   })}
                 </div>
               </div>
