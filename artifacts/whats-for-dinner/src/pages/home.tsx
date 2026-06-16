@@ -73,7 +73,7 @@ export default function Home() {
 
       <div className="text-center mb-12">
         <h1 className="font-serif text-5xl md:text-6xl font-bold tracking-tight text-foreground mb-4">
-          What's for Tea?
+          What's in the Fridge?
         </h1>
         <p className="text-lg md:text-xl text-muted-foreground max-w-xl mx-auto">
           Tell us what's in your fridge, and we'll find something delicious.

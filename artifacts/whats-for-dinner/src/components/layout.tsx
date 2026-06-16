@@ -13,7 +13,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <UtensilsCrossed className="w-5 h-5 text-primary" />
             </div>
             <span className="font-serif font-bold text-xl tracking-tight text-foreground">
-              What's for Tea?
+              What's in the Fridge?
             </span>
           </Link>
 
