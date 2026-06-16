@@ -237,14 +237,17 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
     });
   });
 
+  // Fetch a larger pool when cuisine filtering is active so we have enough after filtering
+  const poolSize = (cuisine && cuisine !== "any") ? 40 : 16;
+
   // Shuffle first so within equal-score tiers the order is random each search
   let candidates = shuffle(Array.from(scoreMap.values()))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 16);
+    .slice(0, poolSize);
 
   // If no matches at all, fall back to first ingredient's results (shuffled)
   if (candidates.length === 0 && results[0]?.length > 0) {
-    candidates = shuffle(results[0]).slice(0, 16).map(meal => ({ meal, count: 1 }));
+    candidates = shuffle(results[0]).slice(0, poolSize).map(meal => ({ meal, count: 1 }));
   }
 
   if (candidates.length === 0) {
@@ -252,22 +255,21 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
     return;
   }
 
-  // Fetch full details for top candidates
+  // Fetch full details for the pool
   const detailResults = await Promise.all(
-    candidates.slice(0, 16).map(c => getMealById(c.meal.idMeal))
+    candidates.map(c => getMealById(c.meal.idMeal))
   );
 
   let detailed = detailResults
     .map((detail, i) => ({ detail, count: candidates[i].count }))
     .filter((x): x is { detail: MealDetail; count: number } => x.detail !== null);
 
-  // Apply filters
+  // Apply cuisine filter — always enforce it (no silent fallback)
   if (cuisine && cuisine !== "any") {
     const targets = (cuisineAreaMap[cuisine.toLowerCase()] ?? [cuisine]).map(a => a.toLowerCase());
-    const filtered = detailed.filter(x =>
+    detailed = detailed.filter(x =>
       targets.some(t => x.detail.strArea.toLowerCase().includes(t))
     );
-    if (filtered.length > 0) detailed = filtered;
   }
 
   if (dietary && dietary !== "none") {
