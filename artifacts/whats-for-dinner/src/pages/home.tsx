@@ -35,7 +35,7 @@ export default function Home() {
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
-      addIngredient(inputValue);
+      addIngredient(e.currentTarget.value);
     }
   };
 
@@ -142,36 +142,33 @@ export default function Home() {
                 <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Quick Add</p>
                 <div className="flex flex-wrap gap-2">
                   {popularIngredients
-                    .filter(pi => !hiddenQuickAdd.has(pi.name.toLowerCase()))
+                    .filter(pi => {
+                      const key = pi.name.toLowerCase();
+                      return !hiddenQuickAdd.has(key) && !ingredients.includes(key);
+                    })
                     .slice(0, 8)
-                    .map(pi => {
-                      const isSelected = ingredients.includes(pi.name.toLowerCase());
-                      return (
-                        <Badge
-                          key={pi.name}
-                          variant="outline"
-                          className={`group/chip cursor-pointer transition-all pr-1 ${
-                            isSelected
-                              ? "opacity-50"
-                              : "hover:bg-accent/20 hover:text-accent-foreground border-border/50 text-muted-foreground"
-                          }`}
-                          onClick={() => !isSelected && addIngredient(pi.name)}
+                    .map(pi => (
+                      <Badge
+                        key={pi.name}
+                        variant="outline"
+                        className="group/chip cursor-pointer transition-all pr-1 hover:bg-accent/20 hover:text-accent-foreground border-border/50 text-muted-foreground"
+                        onClick={() => addIngredient(pi.name)}
+                      >
+                        <Plus className="w-3 h-3 mr-1 opacity-50" />
+                        {pi.name}
+                        <button
+                          type="button"
+                          className="ml-1.5 opacity-0 group-hover/chip:opacity-60 hover:!opacity-100 transition-opacity rounded-full hover:bg-destructive/20 p-0.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setHiddenQuickAdd(prev => new Set([...prev, pi.name.toLowerCase()]));
+                          }}
+                          title="Dismiss"
                         >
-                          <Plus className="w-3 h-3 mr-1 opacity-50" />
-                          {pi.name}
-                          <button
-                            className="ml-1.5 opacity-0 group-hover/chip:opacity-60 hover:!opacity-100 transition-opacity rounded-full hover:bg-destructive/20 p-0.5"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setHiddenQuickAdd(prev => new Set([...prev, pi.name.toLowerCase()]));
-                            }}
-                            title="Remove from quick add"
-                          >
-                            <X className="w-2.5 h-2.5" />
-                          </button>
-                        </Badge>
-                      );
-                  })}
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </Badge>
+                    ))}
                 </div>
               </div>
             )}
