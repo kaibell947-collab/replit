@@ -180,10 +180,21 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   }
 
   if (dietary && dietary !== "none") {
-    const filteredD = detailed.filter(x =>
-      x.detail.strCategory.toLowerCase().includes(dietary.toLowerCase())
-    );
-    if (filteredD.length > 0) detailed = filteredD;
+    const dietaryExclusions: Record<string, string[]> = {
+      vegetarian: ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard"],
+      vegan:      ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard", "milk", "cream", "butter", "cheese", "egg", "honey", "yogurt", "mayonnaise", "ghee"],
+      "gluten-free": ["flour", "wheat", "bread", "pasta", "barley", "rye", "semolina", "couscous", "breadcrumb", "soy sauce", "noodle"],
+      keto:       ["flour", "sugar", "bread", "pasta", "rice", "potato", "oat", "corn", "honey", "syrup", "bean", "lentil", "chickpea"],
+      paleo:      ["flour", "sugar", "bread", "pasta", "rice", "oat", "corn", "bean", "lentil", "chickpea", "peanut", "soy", "dairy", "milk", "cheese", "butter", "cream"],
+    };
+    const excluded = dietaryExclusions[dietary.toLowerCase()];
+    if (excluded) {
+      const filteredD = detailed.filter(x => {
+        const ings = extractIngredients(x.detail).map(i => i.toLowerCase());
+        return !excluded.some(bad => ings.some(ing => ing.includes(bad)));
+      });
+      if (filteredD.length > 0) detailed = filteredD;
+    }
   }
 
   // Build response
