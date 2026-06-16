@@ -47,6 +47,16 @@ async function getRandomMeals(count: number): Promise<MealSummary[]> {
     .filter(m => { if (seen.has(m.idMeal)) return false; seen.add(m.idMeal); return true; });
 }
 
+async function filterByArea(area: string): Promise<MealSummary[]> {
+  try {
+    const res = await fetch(`${MEALDB_BASE}/filter.php?a=${encodeURIComponent(area)}`);
+    const data = await res.json() as { meals: MealSummary[] | null };
+    return data.meals ?? [];
+  } catch {
+    return [];
+  }
+}
+
 async function filterByIngredient(ingredient: string): Promise<MealSummary[]> {
   try {
     const url = `${MEALDB_BASE}/filter.php?i=${encodeURIComponent(ingredient)}`;
@@ -130,45 +140,66 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   const { ingredients, dietary, cuisine } = parsed.data;
   const userIngredients = (ingredients ?? []).map(i => i.toLowerCase().trim());
 
-  // When no ingredients supplied, fetch random meals directly
+  const cuisineAreaMap: Record<string, string[]> = {
+    asian:         ["Chinese", "Japanese", "Thai", "Vietnamese", "Malaysian", "Filipino", "Indian"],
+    mediterranean: ["Greek", "Spanish", "Moroccan", "Turkish", "French", "Tunisian", "Portuguese", "Egyptian"],
+    american:      ["American", "Canadian", "Jamaican"],
+    british:       ["British", "Irish"],
+    italian:       ["Italian"],
+    mexican:       ["Mexican"],
+    indian:        ["Indian"],
+    chinese:       ["Chinese"],
+    japanese:      ["Japanese"],
+    french:        ["French"],
+    greek:         ["Greek"],
+    thai:          ["Thai"],
+  };
+
+  const dietaryExclusionMap: Record<string, string[]> = {
+    vegetarian:    ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard"],
+    vegan:         ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard", "milk", "cream", "butter", "cheese", "egg", "honey", "yogurt", "mayonnaise", "ghee"],
+    "gluten-free": ["flour", "wheat", "bread", "pasta", "barley", "rye", "semolina", "couscous", "breadcrumb", "soy sauce", "noodle"],
+    keto:          ["flour", "sugar", "bread", "pasta", "rice", "potato", "oat", "corn", "honey", "syrup", "bean", "lentil", "chickpea"],
+    paleo:         ["flour", "sugar", "bread", "pasta", "rice", "oat", "corn", "bean", "lentil", "chickpea", "peanut", "soy", "dairy", "milk", "cheese", "butter", "cream"],
+  };
+
+  // When no ingredients supplied, fetch by area or random
   if (userIngredients.length === 0) {
-    const randomMeals = await getRandomMeals(20);
-    let detailed: { detail: MealDetail; count: number }[] = randomMeals.map(m => ({ detail: m as MealDetail, count: 0 }));
+    let summaries: MealSummary[];
 
     if (cuisine && cuisine !== "any") {
-      const cuisineMap: Record<string, string[]> = {
-        asian:         ["chinese", "japanese", "thai", "vietnamese", "malaysian", "filipino", "indian"],
-        mediterranean: ["greek", "spanish", "moroccan", "turkish", "french", "tunisian", "portuguese", "egyptian"],
-        american:      ["american", "canadian", "jamaican", "mexican"],
-        british:       ["british", "irish"],
-        italian:       ["italian"], mexican: ["mexican"], indian: ["indian"],
-        chinese:       ["chinese"], japanese: ["japanese"], french: ["french"],
-        greek:         ["greek"], thai: ["thai"],
-      };
-      const targets = cuisineMap[cuisine.toLowerCase()] ?? [cuisine.toLowerCase()];
-      const filtered = detailed.filter(x => targets.some(t => x.detail.strArea.toLowerCase().includes(t)));
-      if (filtered.length > 0) detailed = filtered;
+      const areas = cuisineAreaMap[cuisine.toLowerCase()] ?? [cuisine];
+      const areaMeals = await Promise.all(areas.map(filterByArea));
+      const seen = new Set<string>();
+      const merged: MealSummary[] = [];
+      for (const meals of areaMeals) {
+        for (const m of meals) {
+          if (!seen.has(m.idMeal)) { seen.add(m.idMeal); merged.push(m); }
+        }
+      }
+      summaries = shuffle(merged);
+    } else {
+      // No cuisine filter — use random endpoint
+      const randomMeals = await getRandomMeals(20);
+      summaries = randomMeals.map(m => ({ idMeal: m.idMeal, strMeal: m.strMeal, strMealThumb: m.strMealThumb }));
     }
 
+    // Fetch full details for up to 16 candidates
+    const detailResults = await Promise.all(summaries.slice(0, 20).map(s => getMealById(s.idMeal)));
+    let detailed = detailResults.filter((d): d is MealDetail => d !== null);
+
     if (dietary && dietary !== "none") {
-      const dietaryExclusions: Record<string, string[]> = {
-        vegetarian:    ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard"],
-        vegan:         ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard", "milk", "cream", "butter", "cheese", "egg", "honey", "yogurt", "mayonnaise", "ghee"],
-        "gluten-free": ["flour", "wheat", "bread", "pasta", "barley", "rye", "semolina", "couscous", "breadcrumb", "soy sauce", "noodle"],
-        keto:          ["flour", "sugar", "bread", "pasta", "rice", "potato", "oat", "corn", "honey", "syrup", "bean", "lentil", "chickpea"],
-        paleo:         ["flour", "sugar", "bread", "pasta", "rice", "oat", "corn", "bean", "lentil", "chickpea", "peanut", "soy", "dairy", "milk", "cheese", "butter", "cream"],
-      };
-      const excluded = dietaryExclusions[dietary.toLowerCase()];
+      const excluded = dietaryExclusionMap[dietary.toLowerCase()];
       if (excluded) {
-        const filteredD = detailed.filter(x => {
-          const ings = extractIngredients(x.detail).map(i => i.toLowerCase());
+        const filteredD = detailed.filter(d => {
+          const ings = extractIngredients(d).map(i => i.toLowerCase());
           return !excluded.some(bad => ings.some(ing => ing.includes(bad)));
         });
         if (filteredD.length > 0) detailed = filteredD;
       }
     }
 
-    const recipes = detailed.slice(0, 16).map(({ detail }) => {
+    const recipes = detailed.slice(0, 16).map(detail => {
       const recipeIngredients = extractIngredients(detail);
       const instructions = parseInstructions(detail.strInstructions);
       return {
@@ -232,21 +263,7 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
 
   // Apply filters
   if (cuisine && cuisine !== "any") {
-    const cuisineMap: Record<string, string[]> = {
-      asian:         ["chinese", "japanese", "thai", "vietnamese", "malaysian", "filipino", "indian"],
-      mediterranean: ["greek", "spanish", "moroccan", "turkish", "french", "tunisian", "portuguese", "egyptian"],
-      american:      ["american", "canadian", "jamaican", "mexican"],
-      british:       ["british", "irish"],
-      italian:       ["italian"],
-      mexican:       ["mexican"],
-      indian:        ["indian"],
-      chinese:       ["chinese"],
-      japanese:      ["japanese"],
-      french:        ["french"],
-      greek:         ["greek"],
-      thai:          ["thai"],
-    };
-    const targets = cuisineMap[cuisine.toLowerCase()] ?? [cuisine.toLowerCase()];
+    const targets = (cuisineAreaMap[cuisine.toLowerCase()] ?? [cuisine]).map(a => a.toLowerCase());
     const filtered = detailed.filter(x =>
       targets.some(t => x.detail.strArea.toLowerCase().includes(t))
     );
@@ -254,14 +271,7 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   }
 
   if (dietary && dietary !== "none") {
-    const dietaryExclusions: Record<string, string[]> = {
-      vegetarian: ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard"],
-      vegan:      ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard", "milk", "cream", "butter", "cheese", "egg", "honey", "yogurt", "mayonnaise", "ghee"],
-      "gluten-free": ["flour", "wheat", "bread", "pasta", "barley", "rye", "semolina", "couscous", "breadcrumb", "soy sauce", "noodle"],
-      keto:       ["flour", "sugar", "bread", "pasta", "rice", "potato", "oat", "corn", "honey", "syrup", "bean", "lentil", "chickpea"],
-      paleo:      ["flour", "sugar", "bread", "pasta", "rice", "oat", "corn", "bean", "lentil", "chickpea", "peanut", "soy", "dairy", "milk", "cheese", "butter", "cream"],
-    };
-    const excluded = dietaryExclusions[dietary.toLowerCase()];
+    const excluded = dietaryExclusionMap[dietary.toLowerCase()];
     if (excluded) {
       const filteredD = detailed.filter(x => {
         const ings = extractIngredients(x.detail).map(i => i.toLowerCase());
