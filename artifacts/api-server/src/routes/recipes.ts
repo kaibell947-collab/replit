@@ -141,7 +141,6 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   const userIngredients = (ingredients ?? []).map(i => i.toLowerCase().trim());
 
   const cuisineAreaMap: Record<string, string[]> = {
-    asian:         ["Chinese", "Japanese", "Thai", "Vietnamese", "Malaysian", "Filipino"],
     mediterranean: ["Greek", "Spanish", "Moroccan", "Turkish", "Tunisian", "Portuguese", "Egyptian"],
     british:       ["British", "Irish"],
     italian:       ["Italian"],

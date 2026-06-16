@@ -157,7 +157,6 @@ export default function Home() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="any">Any cuisine</SelectItem>
-                  <SelectItem value="asian">Asian</SelectItem>
                   <SelectItem value="british">British & Irish</SelectItem>
                   <SelectItem value="chinese">Chinese</SelectItem>
                   <SelectItem value="greek">Greek</SelectItem>
