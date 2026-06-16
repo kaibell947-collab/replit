@@ -33,6 +33,20 @@ interface MealDetail extends MealSummary {
   [key: string]: string | null | undefined;
 }
 
+async function getRandomMeals(count: number): Promise<MealSummary[]> {
+  const fetches = Array.from({ length: count }, () =>
+    fetch(`${MEALDB_BASE}/random.php`)
+      .then(r => r.json() as Promise<{ meals: MealDetail[] | null }>)
+      .then(d => d.meals?.[0] ?? null)
+      .catch(() => null)
+  );
+  const results = await Promise.all(fetches);
+  const seen = new Set<string>();
+  return results
+    .filter((m): m is MealDetail => m !== null)
+    .filter(m => { if (seen.has(m.idMeal)) return false; seen.add(m.idMeal); return true; });
+}
+
 async function filterByIngredient(ingredient: string): Promise<MealSummary[]> {
   try {
     const url = `${MEALDB_BASE}/filter.php?i=${encodeURIComponent(ingredient)}`;
@@ -114,14 +128,74 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   }
 
   const { ingredients, dietary, cuisine } = parsed.data;
-  const userIngredients = ingredients.map(i => i.toLowerCase().trim());
+  const userIngredients = (ingredients ?? []).map(i => i.toLowerCase().trim());
+
+  // When no ingredients supplied, fetch random meals directly
+  if (userIngredients.length === 0) {
+    const randomMeals = await getRandomMeals(20);
+    let detailed: { detail: MealDetail; count: number }[] = randomMeals.map(m => ({ detail: m as MealDetail, count: 0 }));
+
+    if (cuisine && cuisine !== "any") {
+      const cuisineMap: Record<string, string[]> = {
+        asian:         ["chinese", "japanese", "thai", "vietnamese", "malaysian", "filipino", "indian"],
+        mediterranean: ["greek", "spanish", "moroccan", "turkish", "french", "tunisian", "portuguese", "egyptian"],
+        american:      ["american", "canadian", "jamaican", "mexican"],
+        british:       ["british", "irish"],
+        italian:       ["italian"], mexican: ["mexican"], indian: ["indian"],
+        chinese:       ["chinese"], japanese: ["japanese"], french: ["french"],
+        greek:         ["greek"], thai: ["thai"],
+      };
+      const targets = cuisineMap[cuisine.toLowerCase()] ?? [cuisine.toLowerCase()];
+      const filtered = detailed.filter(x => targets.some(t => x.detail.strArea.toLowerCase().includes(t)));
+      if (filtered.length > 0) detailed = filtered;
+    }
+
+    if (dietary && dietary !== "none") {
+      const dietaryExclusions: Record<string, string[]> = {
+        vegetarian:    ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard"],
+        vegan:         ["beef", "chicken", "pork", "lamb", "fish", "salmon", "tuna", "shrimp", "prawn", "bacon", "ham", "sausage", "turkey", "duck", "veal", "venison", "anchov", "mince", "steak", "chorizo", "pepperoni", "lard", "milk", "cream", "butter", "cheese", "egg", "honey", "yogurt", "mayonnaise", "ghee"],
+        "gluten-free": ["flour", "wheat", "bread", "pasta", "barley", "rye", "semolina", "couscous", "breadcrumb", "soy sauce", "noodle"],
+        keto:          ["flour", "sugar", "bread", "pasta", "rice", "potato", "oat", "corn", "honey", "syrup", "bean", "lentil", "chickpea"],
+        paleo:         ["flour", "sugar", "bread", "pasta", "rice", "oat", "corn", "bean", "lentil", "chickpea", "peanut", "soy", "dairy", "milk", "cheese", "butter", "cream"],
+      };
+      const excluded = dietaryExclusions[dietary.toLowerCase()];
+      if (excluded) {
+        const filteredD = detailed.filter(x => {
+          const ings = extractIngredients(x.detail).map(i => i.toLowerCase());
+          return !excluded.some(bad => ings.some(ing => ing.includes(bad)));
+        });
+        if (filteredD.length > 0) detailed = filteredD;
+      }
+    }
+
+    const recipes = detailed.slice(0, 16).map(({ detail }) => {
+      const recipeIngredients = extractIngredients(detail);
+      const instructions = parseInstructions(detail.strInstructions);
+      return {
+        name: detail.strMeal,
+        description: getDescription(detail.strInstructions),
+        ingredients: recipeIngredients,
+        instructions,
+        cookTime: estimateCookTime(instructions),
+        difficulty: estimateDifficulty(instructions),
+        servings: 4,
+        cuisine: detail.strArea || "International",
+        matchScore: 0,
+        missingIngredients: recipeIngredients,
+        thumbnail: detail.strMealThumb,
+        sourceUrl: detail.strSource ?? detail.strYoutube ?? undefined,
+      };
+    });
+    res.json({ recipes });
+    return;
+  }
 
   // Search TheMealDB for each ingredient in parallel
   const results = await Promise.all(userIngredients.map(filterByIngredient));
 
   // Score each meal by how many user ingredients it appears for
   const scoreMap = new Map<string, { meal: MealSummary; count: number }>();
-  results.forEach((meals, idx) => {
+  results.forEach((meals) => {
     meals.forEach(meal => {
       const existing = scoreMap.get(meal.idMeal);
       if (existing) {

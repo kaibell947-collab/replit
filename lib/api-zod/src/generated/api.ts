@@ -23,7 +23,7 @@ export const HealthCheckResponse = zod.object({
 
 
 export const GenerateRecipesBody = zod.object({
-  "ingredients": zod.array(zod.string()).min(1),
+  "ingredients": zod.array(zod.string()),
   "dietary": zod.string().nullish(),
   "cuisine": zod.string().nullish()
 })

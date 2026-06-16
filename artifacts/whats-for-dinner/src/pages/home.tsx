@@ -41,11 +41,6 @@ export default function Home() {
   };
 
   const handleGenerate = () => {
-    if (ingredients.length === 0) {
-      toast.error("Please add some ingredients first");
-      return;
-    }
-
     generateRecipes.mutate(
       { 
         data: { 
@@ -57,7 +52,7 @@ export default function Home() {
       {
         onSuccess: (data) => {
           if (data.recipes.length === 0) {
-            toast.info("Gemini couldn't find matching recipes — try different ingredients!");
+            toast.info("No recipes found — try different ingredients or filters!");
             return;
           }
           setGeneratedRecipes(data.recipes);
