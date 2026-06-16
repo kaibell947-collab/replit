@@ -157,18 +157,19 @@ export default function Home() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="any">Any cuisine</SelectItem>
-                  <SelectItem value="american">American</SelectItem>
                   <SelectItem value="asian">Asian</SelectItem>
                   <SelectItem value="british">British & Irish</SelectItem>
                   <SelectItem value="chinese">Chinese</SelectItem>
-                  <SelectItem value="french">French</SelectItem>
                   <SelectItem value="greek">Greek</SelectItem>
-                  <SelectItem value="indian">Indian</SelectItem>
                   <SelectItem value="italian">Italian</SelectItem>
+                  <SelectItem value="jamaican">Jamaican</SelectItem>
                   <SelectItem value="japanese">Japanese</SelectItem>
                   <SelectItem value="mediterranean">Mediterranean</SelectItem>
                   <SelectItem value="mexican">Mexican</SelectItem>
+                  <SelectItem value="spanish">Spanish</SelectItem>
                   <SelectItem value="thai">Thai</SelectItem>
+                  <SelectItem value="turkish">Turkish</SelectItem>
+                  <SelectItem value="vietnamese">Vietnamese</SelectItem>
                 </SelectContent>
               </Select>
             </div>
