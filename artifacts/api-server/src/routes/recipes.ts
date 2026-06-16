@@ -332,6 +332,55 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   res.json({ recipes });
 });
 
+// ── Browse all TheMealDB meals ───────────────────────────────────────────────
+
+const BROWSE_AREAS = [
+  "British", "Irish", "Chinese", "Greek", "Italian", "Jamaican",
+  "Japanese", "Spanish", "Moroccan", "Turkish", "Tunisian", "Portuguese",
+  "Egyptian", "Mexican", "Thai", "Vietnamese",
+];
+
+router.get("/recipes/browse", async (_req, res): Promise<void> => {
+  const areaResults = await Promise.all(
+    BROWSE_AREAS.map(async area => {
+      const meals = await filterByArea(area);
+      return meals.map(m => ({ ...m, strArea: area }));
+    })
+  );
+
+  const seen = new Set<string>();
+  const all: (MealSummary & { strArea: string })[] = [];
+  for (const list of areaResults) {
+    for (const m of list) {
+      if (!seen.has(m.idMeal)) { seen.add(m.idMeal); all.push(m); }
+    }
+  }
+
+  res.json({ meals: all });
+});
+
+router.get("/recipes/browse/:id", async (req, res): Promise<void> => {
+  const meal = await getMealById(req.params.id);
+  if (!meal) { res.status(404).json({ error: "Meal not found" }); return; }
+
+  const ingredients = extractIngredients(meal);
+  const instructions = parseInstructions(meal.strInstructions);
+
+  res.json({
+    name: meal.strMeal,
+    description: getDescription(meal.strInstructions),
+    ingredients,
+    instructions,
+    cookTime: estimateCookTime(instructions),
+    servings: 4,
+    difficulty: estimateDifficulty(instructions),
+    cuisine: meal.strArea ?? null,
+    thumbnail: meal.strMealThumb ?? null,
+    sourceUrl: meal.strSource ?? null,
+    missingIngredients: [],
+  });
+});
+
 // ── Catalog CRUD ────────────────────────────────────────────────────────────
 
 router.get("/recipes", async (_req, res): Promise<void> => {
