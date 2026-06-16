@@ -158,8 +158,23 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
 
   // Apply filters
   if (cuisine && cuisine !== "any") {
+    const cuisineMap: Record<string, string[]> = {
+      asian:         ["chinese", "japanese", "thai", "vietnamese", "malaysian", "filipino", "indian"],
+      mediterranean: ["greek", "spanish", "moroccan", "turkish", "french", "tunisian", "portuguese", "egyptian"],
+      american:      ["american", "canadian", "jamaican", "mexican"],
+      british:       ["british", "irish"],
+      italian:       ["italian"],
+      mexican:       ["mexican"],
+      indian:        ["indian"],
+      chinese:       ["chinese"],
+      japanese:      ["japanese"],
+      french:        ["french"],
+      greek:         ["greek"],
+      thai:          ["thai"],
+    };
+    const targets = cuisineMap[cuisine.toLowerCase()] ?? [cuisine.toLowerCase()];
     const filtered = detailed.filter(x =>
-      x.detail.strArea.toLowerCase().includes(cuisine.toLowerCase())
+      targets.some(t => x.detail.strArea.toLowerCase().includes(t))
     );
     if (filtered.length > 0) detailed = filtered;
   }
