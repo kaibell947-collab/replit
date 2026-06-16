@@ -340,14 +340,66 @@ const BROWSE_AREAS = [
   "Egyptian", "Mexican", "Thai", "Vietnamese",
 ];
 
-router.get("/recipes/browse", async (_req, res): Promise<void> => {
+// Synonym map — each key expands to a list of terms to search
+const SYNONYMS: Record<string, string[]> = {
+  shrimp:         ["shrimp", "prawn"],
+  prawn:          ["prawn", "shrimp"],
+  eggplant:       ["aubergine", "eggplant"],
+  aubergine:      ["aubergine", "eggplant"],
+  zucchini:       ["courgette", "zucchini"],
+  courgette:      ["courgette", "zucchini"],
+  cilantro:       ["coriander", "cilantro"],
+  coriander:      ["coriander", "cilantro"],
+  mince:          ["mince", "ground beef"],
+  "ground beef":  ["ground beef", "mince"],
+  "bell pepper":  ["pepper", "capsicum", "bell pepper"],
+  capsicum:       ["capsicum", "pepper", "bell pepper"],
+  "spring onion": ["spring onion", "scallion", "green onion"],
+  scallion:       ["scallion", "spring onion", "green onion"],
+  "green onion":  ["green onion", "scallion", "spring onion"],
+  chickpea:       ["chickpea", "garbanzo"],
+  garbanzo:       ["garbanzo", "chickpea"],
+  fries:          ["fries", "chips"],
+  chips:          ["chips", "fries"],
+  "heavy cream":  ["heavy cream", "double cream", "cream"],
+  "double cream": ["double cream", "heavy cream", "cream"],
+  cookie:         ["cookie", "biscuit"],
+  biscuit:        ["biscuit", "cookie"],
+  pork:           ["pork", "bacon", "ham"],
+  steak:          ["steak", "beef"],
+  lamb:           ["lamb", "mutton"],
+  mutton:         ["mutton", "lamb"],
+  salmon:         ["salmon", "fish"],
+  tuna:           ["tuna", "fish"],
+  noodle:         ["noodle", "pasta"],
+  pasta:          ["pasta", "noodle"],
+  yam:            ["yam", "sweet potato"],
+  "sweet potato": ["sweet potato", "yam"],
+};
+
+async function searchByName(term: string): Promise<MealSummary[]> {
+  try {
+    const res = await fetch(`${MEALDB_BASE}/search.php?s=${encodeURIComponent(term)}`);
+    const data = await res.json() as { meals: MealSummary[] | null };
+    return data.meals ?? [];
+  } catch {
+    return [];
+  }
+}
+
+// In-memory cache for browse meal list
+let browseCache: (MealSummary & { strArea: string })[] | null = null;
+let browseCacheTime = 0;
+const BROWSE_CACHE_TTL = 30 * 60 * 1000;
+
+async function getBrowseMeals(): Promise<(MealSummary & { strArea: string })[]> {
+  if (browseCache && Date.now() - browseCacheTime < BROWSE_CACHE_TTL) return browseCache;
   const areaResults = await Promise.all(
     BROWSE_AREAS.map(async area => {
       const meals = await filterByArea(area);
       return meals.map(m => ({ ...m, strArea: area }));
     })
   );
-
   const seen = new Set<string>();
   const all: (MealSummary & { strArea: string })[] = [];
   for (const list of areaResults) {
@@ -355,8 +407,50 @@ router.get("/recipes/browse", async (_req, res): Promise<void> => {
       if (!seen.has(m.idMeal)) { seen.add(m.idMeal); all.push(m); }
     }
   }
+  browseCache = all;
+  browseCacheTime = Date.now();
+  return all;
+}
 
-  res.json({ meals: all });
+router.get("/recipes/browse", async (_req, res): Promise<void> => {
+  res.json({ meals: await getBrowseMeals() });
+});
+
+// Must be before /:id so "search" isn't treated as an id
+router.get("/recipes/browse/search", async (req, res): Promise<void> => {
+  const q = ((req.query.q as string) ?? "").trim().toLowerCase();
+
+  const known = await getBrowseMeals();
+  if (!q) { res.json({ meals: known }); return; }
+
+  const knownMap = new Map(known.map(m => [m.idMeal, m]));
+
+  // Expand synonyms
+  const terms = new Set<string>([q]);
+  (SYNONYMS[q] ?? []).forEach(s => terms.add(s));
+  // Also add individual words of multi-word queries
+  q.split(/\s+/).forEach(w => { if (w.length > 2) terms.add(w); });
+
+  // Search TheMealDB by name and by ingredient for every term in parallel
+  const allFetches = [...terms].flatMap(term => [
+    searchByName(term),
+    filterByIngredient(term),
+  ]);
+  const results = await Promise.all(allFetches);
+
+  const seen = new Set<string>();
+  const matched: (MealSummary & { strArea: string })[] = [];
+  for (const list of results) {
+    for (const m of list) {
+      if (!seen.has(m.idMeal)) {
+        seen.add(m.idMeal);
+        const known_meal = knownMap.get(m.idMeal);
+        if (known_meal) matched.push(known_meal);
+      }
+    }
+  }
+
+  res.json({ meals: matched });
 });
 
 router.get("/recipes/browse/:id", async (req, res): Promise<void> => {
