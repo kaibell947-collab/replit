@@ -140,7 +140,7 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
 
   // Fetch full details for top candidates
   const detailResults = await Promise.all(
-    candidates.slice(0, 8).map(c => getMealById(c.meal.idMeal))
+    candidates.slice(0, 16).map(c => getMealById(c.meal.idMeal))
   );
 
   let detailed = detailResults
@@ -163,7 +163,7 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   }
 
   // Build response
-  const recipes = detailed.slice(0, 4).map(({ detail, count }) => {
+  const recipes = detailed.slice(0, 8).map(({ detail, count }) => {
     const recipeIngredients = extractIngredients(detail);
     const instructions = parseInstructions(detail.strInstructions);
 
