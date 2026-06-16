@@ -212,14 +212,14 @@ export default function Home() {
               {generateRecipes.isPending ? (
                 <div className="flex flex-col items-center justify-center space-y-1">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 animate-pulse text-accent" />
-                    <span>Generating recipes...</span>
+                    <Search className="w-5 h-5 animate-pulse text-accent" />
+                    <span>Finding recipes...</span>
                   </div>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                  Find Recipes with AI
+                  <Search className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                  Find Recipes
                 </div>
               )}
             </Button>
@@ -235,9 +235,9 @@ export default function Home() {
             <div className="absolute inset-0 border-4 border-primary rounded-full border-t-transparent animate-spin"></div>
             <Sparkles className="w-8 h-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
           </div>
-          <h2 className="font-serif text-3xl font-bold text-foreground mb-2">Creating your recipes...</h2>
+          <h2 className="font-serif text-3xl font-bold text-foreground mb-2">Finding recipes...</h2>
           <p className="text-muted-foreground max-w-sm text-center">
-            Gemini AI is crafting personalized recipes from your ingredients...
+            Searching for the best recipes that match your ingredients...
           </p>
         </div>
       )}

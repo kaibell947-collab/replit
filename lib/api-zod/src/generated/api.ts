@@ -38,7 +38,10 @@ export const GenerateRecipesResponse = zod.object({
   "servings": zod.number(),
   "difficulty": zod.enum(['Easy', 'Medium', 'Hard']),
   "matchScore": zod.number(),
-  "missingIngredients": zod.array(zod.string())
+  "missingIngredients": zod.array(zod.string()),
+  "sourceUrl": zod.string().nullish(),
+  "thumbnail": zod.string().nullish(),
+  "cuisine": zod.string().nullish()
 }))
 })
 

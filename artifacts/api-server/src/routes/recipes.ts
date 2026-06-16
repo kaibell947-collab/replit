@@ -1,7 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, recipesTable, savedRecipesTable, ingredientSearchesTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import {
   GenerateRecipesBody,
   CreateRecipeBody,
@@ -15,9 +14,88 @@ import {
 
 const router: IRouter = Router();
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY ?? "");
+const MEALDB_BASE = "https://www.themealdb.com/api/json/v1/1";
 
-// ── AI generation ────────────────────────────────────────────────────────────
+// ── TheMealDB helpers ─────────────────────────────────────────────────────────
+
+interface MealSummary {
+  idMeal: string;
+  strMeal: string;
+  strMealThumb: string;
+}
+
+interface MealDetail extends MealSummary {
+  strCategory: string;
+  strArea: string;
+  strInstructions: string;
+  strSource: string | null;
+  strYoutube: string | null;
+  [key: string]: string | null | undefined;
+}
+
+async function filterByIngredient(ingredient: string): Promise<MealSummary[]> {
+  try {
+    const url = `${MEALDB_BASE}/filter.php?i=${encodeURIComponent(ingredient)}`;
+    const res = await fetch(url);
+    const data = await res.json() as { meals: MealSummary[] | null };
+    return data.meals ?? [];
+  } catch {
+    return [];
+  }
+}
+
+async function getMealById(id: string): Promise<MealDetail | null> {
+  try {
+    const res = await fetch(`${MEALDB_BASE}/lookup.php?i=${id}`);
+    const data = await res.json() as { meals: MealDetail[] | null };
+    return data.meals?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function extractIngredients(meal: MealDetail): string[] {
+  const list: string[] = [];
+  for (let i = 1; i <= 20; i++) {
+    const ing = meal[`strIngredient${i}`];
+    const measure = meal[`strMeasure${i}`];
+    if (ing && ing.trim()) {
+      const m = measure?.trim() ?? "";
+      list.push(m ? `${m} ${ing.trim()}` : ing.trim());
+    }
+  }
+  return list;
+}
+
+function parseInstructions(raw: string): string[] {
+  return raw
+    .split(/\r?\n/)
+    .map(s => s.replace(/^\s*\d+[.)]\s*/, "").trim())
+    .filter(s => s.length > 5)
+    .slice(0, 20);
+}
+
+function estimateDifficulty(instructions: string[]): "Easy" | "Medium" | "Hard" {
+  if (instructions.length <= 5) return "Easy";
+  if (instructions.length <= 10) return "Medium";
+  return "Hard";
+}
+
+function estimateCookTime(instructions: string[]): string {
+  const text = instructions.join(" ").toLowerCase();
+  const match = text.match(/(\d+)\s*(hour|minute|hr|min)/i);
+  if (!match) return instructions.length <= 5 ? "30 minutes" : instructions.length <= 10 ? "45 minutes" : "1 hour";
+  const n = parseInt(match[1]);
+  const unit = match[2].toLowerCase();
+  return unit.startsWith("h") ? `${n} hour${n > 1 ? "s" : ""}` : `${n} minutes`;
+}
+
+function getDescription(instructions: string): string {
+  const sentences = instructions.split(/[.!?]/).map(s => s.trim()).filter(s => s.length > 10);
+  return sentences.slice(0, 2).join(". ") + (sentences.length >= 2 ? "." : "");
+}
+
+// ── Web recipe search ────────────────────────────────────────────────────────
 
 router.post("/recipes/generate", async (req, res): Promise<void> => {
   const parsed = GenerateRecipesBody.safeParse(req.body);
@@ -27,58 +105,94 @@ router.post("/recipes/generate", async (req, res): Promise<void> => {
   }
 
   const { ingredients, dietary, cuisine } = parsed.data;
+  const userIngredients = ingredients.map(i => i.toLowerCase().trim());
 
-  const dietaryText = dietary ? `Dietary preference: ${dietary}.` : "";
-  const cuisineText = cuisine ? `Preferred cuisine: ${cuisine}.` : "";
+  // Search TheMealDB for each ingredient in parallel
+  const results = await Promise.all(userIngredients.map(filterByIngredient));
 
-  const prompt = `You are a helpful chef. Given these ingredients: ${ingredients.join(", ")}, suggest 4 creative, practical recipes.
+  // Score each meal by how many user ingredients it appears for
+  const scoreMap = new Map<string, { meal: MealSummary; count: number }>();
+  results.forEach((meals, idx) => {
+    meals.forEach(meal => {
+      const existing = scoreMap.get(meal.idMeal);
+      if (existing) {
+        existing.count++;
+      } else {
+        scoreMap.set(meal.idMeal, { meal, count: 1 });
+      }
+    });
+  });
 
-${dietaryText} ${cuisineText}
+  // Sort by how many ingredients match, pick top candidates
+  let candidates = Array.from(scoreMap.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
 
-For each recipe, calculate a matchScore (0-100) based on how many of the user's ingredients are used.
-List any additional ingredients the user would need to buy as missingIngredients.
-
-Respond ONLY with valid JSON in this exact format:
-{
-  "recipes": [
-    {
-      "name": "Recipe Name",
-      "description": "Brief appetizing description in 2 sentences",
-      "ingredients": ["ingredient 1 with amount", "ingredient 2 with amount"],
-      "instructions": ["Step 1", "Step 2", "Step 3"],
-      "cookTime": "25 minutes",
-      "servings": 4,
-      "difficulty": "Easy",
-      "matchScore": 85,
-      "missingIngredients": ["ingredient you need to buy"]
-    }
-  ]
-}
-
-Rules:
-- difficulty must be exactly "Easy", "Medium", or "Hard"
-- matchScore is 0-100 integer
-- cookTime is a human-friendly string like "30 minutes" or "1 hour"
-- Provide exactly 4 recipes ordered by matchScore descending
-- Return ONLY the JSON, no other text`;
-
-  try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      res.status(500).json({ error: "Invalid response from AI" });
-      return;
-    }
-
-    const data = JSON.parse(jsonMatch[0]);
-    res.json(data);
-  } catch (err) {
-    req.log.error({ err }, "Failed to generate recipes");
-    res.status(500).json({ error: "Failed to generate recipes" });
+  // If no matches at all, fall back to first ingredient's results
+  if (candidates.length === 0 && results[0]?.length > 0) {
+    candidates = results[0].slice(0, 12).map(meal => ({ meal, count: 1 }));
   }
+
+  if (candidates.length === 0) {
+    res.json({ recipes: [] });
+    return;
+  }
+
+  // Fetch full details for top candidates
+  const detailResults = await Promise.all(
+    candidates.slice(0, 8).map(c => getMealById(c.meal.idMeal))
+  );
+
+  let detailed = detailResults
+    .map((detail, i) => ({ detail, count: candidates[i].count }))
+    .filter((x): x is { detail: MealDetail; count: number } => x.detail !== null);
+
+  // Apply filters
+  if (cuisine && cuisine !== "any") {
+    const filtered = detailed.filter(x =>
+      x.detail.strArea.toLowerCase().includes(cuisine.toLowerCase())
+    );
+    if (filtered.length > 0) detailed = filtered;
+  }
+
+  if (dietary && dietary !== "none") {
+    const filteredD = detailed.filter(x =>
+      x.detail.strCategory.toLowerCase().includes(dietary.toLowerCase())
+    );
+    if (filteredD.length > 0) detailed = filteredD;
+  }
+
+  // Build response
+  const recipes = detailed.slice(0, 4).map(({ detail, count }) => {
+    const recipeIngredients = extractIngredients(detail);
+    const instructions = parseInstructions(detail.strInstructions);
+
+    // Calculate which user ingredients are used and which are missing
+    const normalizedRecipeIngs = recipeIngredients.map(i => i.toLowerCase());
+    const missing = recipeIngredients.filter(ri => {
+      const riNorm = ri.toLowerCase();
+      return !userIngredients.some(ui => riNorm.includes(ui) || ui.includes(ri.split(" ").pop()!.toLowerCase()));
+    });
+
+    const matchScore = Math.min(100, Math.round((count / userIngredients.length) * 100));
+
+    return {
+      name: detail.strMeal,
+      description: getDescription(detail.strInstructions),
+      ingredients: recipeIngredients,
+      instructions,
+      cookTime: estimateCookTime(instructions),
+      servings: 4,
+      difficulty: estimateDifficulty(instructions),
+      matchScore,
+      missingIngredients: missing,
+      sourceUrl: detail.strSource ?? null,
+      thumbnail: detail.strMealThumb ?? null,
+      cuisine: detail.strArea ?? null,
+    };
+  });
+
+  res.json({ recipes });
 });
 
 // ── Catalog CRUD ────────────────────────────────────────────────────────────

@@ -293,6 +293,12 @@ components:
           type: array
           items:
             type: string
+        sourceUrl:
+          type: ["string", "null"]
+        thumbnail:
+          type: ["string", "null"]
+        cuisine:
+          type: ["string", "null"]
 
     GeneratedRecipeList:
       type: object

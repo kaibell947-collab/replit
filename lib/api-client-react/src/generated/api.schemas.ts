@@ -33,6 +33,12 @@ export interface GeneratedRecipe {
   difficulty: GeneratedRecipeDifficulty;
   matchScore: number;
   missingIngredients: string[];
+  /** @nullable */
+  sourceUrl?: string | null;
+  /** @nullable */
+  thumbnail?: string | null;
+  /** @nullable */
+  cuisine?: string | null;
 }
 
 export interface GeneratedRecipeList {

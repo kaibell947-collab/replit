@@ -13,6 +13,8 @@ export interface Recipe {
   dietary?: string[] | null;
   matchScore?: number;
   missingIngredients?: string[];
+  sourceUrl?: string | null;
+  thumbnail?: string | null;
   createdAt?: string;
 }
 
